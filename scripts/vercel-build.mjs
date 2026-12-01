@@ -111,6 +111,15 @@ if (blocked) {
 } else if (isProduction || forced) {
   say("applying migrations " + DIM + (forced ? "(MIGRATE_ON_BUILD=1)" : "(production deployment)") + RESET);
   /*
+   * One-time sync. When the database predates the baseline migration (it was
+   * pushed from an older schema), marking migrations as applied is not enough:
+   * the missing tables have to be created. DB_PUSH_ONCE=1 runs `prisma db push`
+   * first. It stops rather than drop data. Deploy once, then remove it.
+   */
+  if (process.env.DB_PUSH_ONCE === "1") {
+    run("prisma db push (DB_PUSH_ONCE=1)", "npx", ["prisma", "db", "push", "--skip-generate"]);
+  }
+  /*
    * One-time baseline. A database first created with `prisma db push` has
    * the tables but no migration history, so `migrate deploy` fails on the
    * first migration with "already exists" (P3018). Set MIGRATE_BASELINE to
