@@ -5,7 +5,8 @@ import { prisma } from "@/lib/db";
 import { ItemForm } from "@/components/items/ItemForm";
 import { QbWindow, QbBanner } from "@/components/qb/Ui";
 
-export const metadata = { title: "New Item — Gill Truck Parts" };
+import { IconBox } from "@/components/qb/icons";
+export const metadata = { title: "New Item" };
 
 export default async function NewItemPage() {
   const user = await getCurrentUser();
@@ -13,7 +14,7 @@ export default async function NewItemPage() {
 
   if (!user.permissions.includes(PERM.INVENTORY_EDIT)) {
     return (
-      <QbWindow title="New Item">
+      <QbWindow icon={<IconBox />} title="New Item">
         <div className="p-3">
           <QbBanner variant="err" title="Access denied">
             Your role ({user.roleName}) cannot create items.

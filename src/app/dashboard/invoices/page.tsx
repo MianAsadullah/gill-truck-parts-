@@ -7,7 +7,8 @@ import { prisma } from "@/lib/db";
 import { formatMoney, sumMoney } from "@/lib/money";
 import { QbWindow, QbPill, QbEmpty, QbButton, QbBanner } from "@/components/qb/Ui";
 
-export const metadata = { title: "Invoices — Gill Truck Parts" };
+import { IconDoc } from "@/components/qb/icons";
+export const metadata = { title: "Invoices" };
 
 const STATUS_FILTERS = [
   { key: "all", label: "All" },
@@ -31,7 +32,7 @@ export default async function InvoicesPage({
 
   if (!user.permissions.includes(PERM.SALES_VIEW)) {
     return (
-      <QbWindow title="Invoices">
+      <QbWindow icon={<IconDoc />} title="Invoices">
         <div className="p-3">
           <QbBanner variant="err" title="Access denied">
             Your role ({user.roleName}) cannot view invoices.
@@ -94,7 +95,7 @@ export default async function InvoicesPage({
   const outstanding = sumMoney(invoices.map((i) => i.balanceDue));
 
   return (
-    <QbWindow
+    <QbWindow icon={<IconDoc />}
       title="Invoices"
       subtitle={"— " + invoices.length + " shown"}
       toolbar={
@@ -135,7 +136,7 @@ export default async function InvoicesPage({
         <input
           name="q"
           defaultValue={q}
-          className="qb-input max-w-[240px]"
+          className="qb-input max-w-[360px]"
           placeholder="Invoice no., customer, plate, or PO"
           aria-label="Search invoices"
         />
@@ -157,24 +158,24 @@ export default async function InvoicesPage({
           </Link>
         </QbEmpty>
       ) : (
-        <table className="qb-grid">
+        <table className="qb-grid min-w-[1495px]">
           <thead>
             <tr>
-              <th style={{ width: 92 }}>Invoice #</th>
-              <th style={{ width: 76 }}>Date</th>
+              <th style={{ width: 145 }}>Invoice #</th>
+              <th style={{ width: 121 }}>Date</th>
               <th>Customer</th>
-              <th style={{ width: 84 }}>Plate</th>
-              <th style={{ width: 84 }}>P.O. No.</th>
-              <th style={{ width: 40 }}>Rep</th>
-              <th style={{ width: 34 }} className="text-right" title="Line count">
+              <th style={{ width: 133 }}>Plate</th>
+              <th style={{ width: 133 }}>P.O. No.</th>
+              <th style={{ width: 65 }}>Rep</th>
+              <th style={{ width: 57 }} className="text-right" title="Line count">
                 Ln
               </th>
-              <th style={{ width: 76 }}>Due</th>
-              <th style={{ width: 104 }}>Status</th>
-              <th style={{ width: 88 }} className="text-right">
+              <th style={{ width: 121 }}>Due</th>
+              <th style={{ width: 196 }}>Status</th>
+              <th style={{ width: 140 }} className="text-right">
                 Amount
               </th>
-              <th style={{ width: 88 }} className="text-right">
+              <th style={{ width: 140 }} className="text-right">
                 Balance
               </th>
             </tr>

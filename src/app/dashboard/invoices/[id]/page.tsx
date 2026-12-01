@@ -10,7 +10,22 @@ import {
   QbButton,
   QbBanner,
   QbFieldset,
+  QbDocIcon,
 } from "@/components/qb/Ui";
+import {
+  IconUser,
+  IconPencil,
+  IconCalendar,
+  IconDoc,
+  IconPlate,
+  IconTruck,
+  IconLayers,
+  IconTag,
+  IconPrinter,
+  IconMail,
+  IconClose,
+  IconTile,
+} from "@/components/qb/icons";
 
 /**
  * Invoice detail.
@@ -29,7 +44,7 @@ export default async function InvoiceDetailPage({
   if (!user) redirect("/login");
   if (!user.permissions.includes(PERM.SALES_VIEW)) {
     return (
-      <QbWindow title="Invoice">
+      <QbWindow icon={<IconDoc />} title="Invoice">
         <div className="p-3">
           <QbBanner variant="err" title="Access denied">
             Your role cannot view invoices.
@@ -44,6 +59,10 @@ export default async function InvoiceDetailPage({
   const canViewMargin = user.permissions.includes(PERM.INVENTORY_VIEW_MARGIN);
   const canViewGl = user.permissions.includes(PERM.ACCOUNTING_VIEW_GL);
   const canViewAudit = user.permissions.includes(PERM.AUDIT_VIEW);
+  // The item code links to the part record, but that page needs
+  // inventory.edit. Counter staff do not hold it, so for them the code is
+  // plain text rather than a link into an "Access denied" screen.
+  const canOpenItems = user.permissions.includes(PERM.INVENTORY_EDIT);
 
   // The override and GL panels are fetched as SEPARATE, conditional queries
   // rather than as a conditional `include`. Two reasons: a conditional
@@ -76,6 +95,12 @@ export default async function InvoiceDetailPage({
       })
     : [];
 
+  const company = await prisma.companySettings.findUnique({
+    where: { id: "default" },
+    select: { legalName: true },
+  });
+  const companyName = company?.legalName ?? "Gill Truck Parts";
+
   const journalEntries = canViewGl
     ? await prisma.journalEntry.findMany({
         where: { invoiceId: invoice.id },
@@ -88,13 +113,77 @@ export default async function InvoiceDetailPage({
     <QbWindow
       title={"Invoice " + invoice.invoiceNo}
       subtitle={"— " + invoice.customer.companyName}
+      icon={<QbDocIcon />}
       toolbar={
         <>
           <Link href={"/dashboard/invoices/" + invoice.id + "/print"} target="_blank">
-            <QbButton size="sm">Print / PDF</QbButton>
+            <QbButton size="sm" variant="onTitle">
+              <IconPrinter size={15} />
+              Print / PDF
+            </QbButton>
           </Link>
+          {/*
+            Returns and warranty start from the sale, not from a bare SKU:
+            that link is what proves the shop sold the part, dates the
+            warranty period, and credits it at the price it went out at.
+          */}
+          {user.permissions.includes(PERM.SALES_EDIT_INVOICE) &&
+          invoice.status !== "VOID" &&
+          num(invoice.amountPaid) === 0 ? (
+            <Link href={"/dashboard/invoices/" + invoice.id + "/edit"}>
+              <QbButton size="sm" variant="onTitle">Edit</QbButton>
+            </Link>
+          ) : null}
+          {user.permissions.includes(PERM.SALES_CREATE_CREDIT) &&
+          invoice.status !== "VOID" ? (
+            <Link href={"/dashboard/credit-memos/new?invoice=" + invoice.id}>
+              <QbButton size="sm" variant="onTitle">Return / credit</QbButton>
+            </Link>
+          ) : null}
+          {user.permissions.includes(PERM.WARRANTY_CREATE) &&
+          invoice.status !== "VOID" ? (
+            <Link href={"/dashboard/warranty/new?invoice=" + invoice.id}>
+              <QbButton size="sm" variant="onTitle">Warranty claim</QbButton>
+            </Link>
+          ) : null}
+          {/*
+            A real mailto rather than a decorative button: it opens the
+            clerk's mail client addressed to the customer on file, with the
+            invoice number already in the subject. Disabled when we hold no
+            address, because a button that silently does nothing is worse
+            than one that is visibly unavailable.
+          */}
+          <a
+            href={
+              invoice.customer.email
+                ? "mailto:" +
+                  invoice.customer.email +
+                  "?subject=" +
+                  encodeURIComponent(
+                    "Invoice " + invoice.invoiceNo + " from " + companyName,
+                  )
+                : undefined
+            }
+          >
+            <QbButton
+              size="sm"
+              variant="onTitle"
+              disabled={!invoice.customer.email}
+              title={
+                invoice.customer.email
+                  ? "Email this invoice to " + invoice.customer.email
+                  : "No e-mail address on file for this customer"
+              }
+            >
+              <IconMail size={15} />
+              Email
+            </QbButton>
+          </a>
           <Link href="/dashboard/invoices">
-            <QbButton size="sm">Close</QbButton>
+            <QbButton size="sm" variant="onTitle">
+              <IconClose size={15} />
+              Close
+            </QbButton>
           </Link>
         </>
       }
@@ -115,120 +204,172 @@ export default async function InvoiceDetailPage({
         ) : null}
 
         {/* Header */}
-        <div className="bg-white border border-qb-line p-2 flex flex-wrap gap-6">
-          <div className="text-qb leading-[15px] min-w-[200px]">
-            <div className="qb-fieldset-legend">Bill To</div>
-            <div className="font-bold">{invoice.customer.companyName}</div>
-            {invoice.customer.contactName ? (
-              <div>{invoice.customer.contactName}</div>
-            ) : null}
-            {invoice.customer.billingAddress1 ? (
-              <div>{invoice.customer.billingAddress1}</div>
-            ) : null}
-            <div>
-              {invoice.customer.city ? invoice.customer.city + ", " : ""}
-              {invoice.customer.state ?? ""} {invoice.customer.postalCode ?? ""}
+        <div className="grid grid-cols-1 xl:grid-cols-[minmax(250px,0.78fr)_minmax(300px,0.95fr)_minmax(320px,1.2fr)] gap-3 items-stretch">
+          {/* Bill To */}
+          <div className="qb-field-card p-4 h-full">
+            <div className="flex items-start justify-between gap-2 pb-2">
+              <span className="qb-card-heading text-qb-md">
+                <IconUser size={18} className="text-qb-blue" />
+                Bill To
+              </span>
+              <Link
+                href={"/dashboard/customers?q=" + encodeURIComponent(invoice.customer.companyName)}
+                title={"Open " + invoice.customer.companyName}
+                aria-label={"Open " + invoice.customer.companyName}
+                className="w-8 h-8 shrink-0 rounded-qb bg-qb-blue/10 text-qb-blue
+                           flex items-center justify-center hover:bg-qb-blue
+                           hover:text-white transition-colors duration-qb"
+              >
+                <IconPencil size={15} />
+              </Link>
+            </div>
+            <div className="text-qb-md font-bold text-qb-ink">
+              {invoice.customer.companyName}
+            </div>
+            <div className="text-qb leading-[21px] text-qb-ink pt-0.5">
+              {invoice.customer.contactName ? (
+                <div>{invoice.customer.contactName}</div>
+              ) : null}
+              {invoice.customer.billingAddress1 ? (
+                <div>{invoice.customer.billingAddress1}</div>
+              ) : null}
+              <div>
+                {invoice.customer.city ? invoice.customer.city + ", " : ""}
+                {invoice.customer.state ?? ""} {invoice.customer.postalCode ?? ""}
+              </div>
             </div>
           </div>
 
-          <table className="qb-grid w-[300px]">
-            <tbody>
-              <tr>
-                <td className="font-bold w-[110px]">Invoice #</td>
-                <td className="font-qbMono">{invoice.invoiceNo}</td>
-              </tr>
-              <tr>
-                <td className="font-bold">Date</td>
-                <td className="font-qbMono">
+          {/* Document */}
+          <div className="qb-field-card">
+            <div className="qb-field-card-row">
+              <span className="qb-field-card-label">Invoice #</span>
+              <span className="qb-field-card-value font-qbMono">
+                {invoice.invoiceNo}
+              </span>
+            </div>
+            <div className="qb-field-card-row">
+              <span className="qb-field-card-label">Date</span>
+              <span className="qb-field-card-value justify-between">
+                <span className="font-qbMono">
                   {invoice.invoiceDate.toLocaleDateString("en-US")}
-                </td>
-              </tr>
-              <tr>
-                <td className="font-bold">Service Date</td>
-                <td className="font-qbMono">
-                  {invoice.serviceDate?.toLocaleDateString("en-US") ?? "—"}
-                </td>
-              </tr>
-              <tr>
-                <td className="font-bold">Due Date</td>
-                <td className="font-qbMono">
-                  {invoice.dueDate?.toLocaleDateString("en-US") ?? "—"}
-                </td>
-              </tr>
-              <tr>
-                <td className="font-bold">Status</td>
-                <td>
-                  <QbPill status={invoice.status} />
-                </td>
-              </tr>
-            </tbody>
-          </table>
+                </span>
+                <IconCalendar size={16} className="text-qb-inkMuted" />
+              </span>
+            </div>
+            <div className="qb-field-card-row">
+              <span className="qb-field-card-label">Service Date</span>
+              <span className="qb-field-card-value justify-between">
+                <span className="font-qbMono">
+                  {invoice.serviceDate?.toLocaleDateString("en-US") ?? "\u2014"}
+                </span>
+                <IconCalendar size={16} className="text-qb-inkMuted" />
+              </span>
+            </div>
+            <div className="qb-field-card-row">
+              <span className="qb-field-card-label">Due Date</span>
+              <span className="qb-field-card-value justify-between">
+                <span className="font-qbMono">
+                  {invoice.dueDate?.toLocaleDateString("en-US") ?? "\u2014"}
+                </span>
+                <IconCalendar size={16} className="text-qb-inkMuted" />
+              </span>
+            </div>
+            <div className="qb-field-card-row">
+              <span className="qb-field-card-label">Status</span>
+              <span className="qb-field-card-value">
+                <QbPill status={invoice.status} />
+              </span>
+            </div>
+          </div>
 
-          <table className="qb-grid w-[300px]">
-            <tbody>
-              <tr>
-                <td className="font-bold w-[110px]">License Plate</td>
-                <td className="font-qbMono">{invoice.licensePlate ?? "—"}</td>
-              </tr>
-              <tr>
-                <td className="font-bold">Vehicle</td>
-                <td>
-                  {invoice.vehicle
-                    ? [
-                        invoice.vehicle.year,
-                        invoice.vehicle.make,
-                        invoice.vehicle.model,
-                      ]
-                        .filter(Boolean)
-                        .join(" ") || "—"
-                    : "—"}
-                </td>
-              </tr>
-              <tr>
-                <td className="font-bold">Terms</td>
-                <td>{invoice.terms?.name ?? "—"}</td>
-              </tr>
-              <tr>
-                <td className="font-bold">Rep</td>
-                <td>{invoice.rep?.employeeCode ?? "—"}</td>
-              </tr>
-              <tr>
-                <td className="font-bold">P.O. No.</td>
-                <td className="font-qbMono">{invoice.poNumber ?? "—"}</td>
-              </tr>
-            </tbody>
-          </table>
+          {/* Unit */}
+          <div className="qb-field-card">
+            <div className="qb-field-card-row">
+              <span className="qb-field-card-label">
+                <IconPlate size={16} />
+                License Plate
+              </span>
+              <span className="qb-field-card-value font-qbMono">
+                {invoice.licensePlate ?? "\u2014"}
+              </span>
+            </div>
+            <div className="qb-field-card-row">
+              <span className="qb-field-card-label">
+                <IconTruck size={16} />
+                Vehicle
+              </span>
+              <span className="qb-field-card-value">
+                {invoice.vehicle
+                  ? [
+                      invoice.vehicle.year,
+                      invoice.vehicle.make,
+                      invoice.vehicle.model,
+                    ]
+                      .filter(Boolean)
+                      .join(" ") || "\u2014"
+                  : "\u2014"}
+              </span>
+            </div>
+            <div className="qb-field-card-row">
+              <span className="qb-field-card-label">
+                <IconLayers size={16} />
+                Terms
+              </span>
+              <span className="qb-field-card-value">
+                {invoice.terms?.name ?? "\u2014"}
+              </span>
+            </div>
+            <div className="qb-field-card-row">
+              <span className="qb-field-card-label">
+                <IconUser size={16} />
+                Rep
+              </span>
+              <span className="qb-field-card-value">
+                {invoice.rep?.employeeCode ?? "\u2014"}
+              </span>
+            </div>
+            <div className="qb-field-card-row">
+              <span className="qb-field-card-label">
+                <IconDoc size={16} />
+                P.O. No.
+              </span>
+              <span className="qb-field-card-value font-qbMono">
+                {invoice.poNumber ?? "\u2014"}
+              </span>
+            </div>
+          </div>
         </div>
 
         {/* Lines */}
-        <div className="bg-white border border-qb-line overflow-x-auto">
+        <div className="bg-white border border-qb-line rounded-qb-lg overflow-x-auto">
           <table className="qb-grid min-w-[860px]">
             <thead>
               <tr>
-                <th style={{ width: 26 }}>#</th>
-                <th style={{ width: 120 }}>Item</th>
+                <th style={{ width: 49 }}>#</th>
+                <th style={{ width: 189 }}>Item</th>
                 <th>Description</th>
-                <th style={{ width: 54 }} className="text-right">
+                <th style={{ width: 87 }} className="text-right">
                   Qty
                 </th>
-                <th style={{ width: 40 }}>U/M</th>
-                <th style={{ width: 78 }} className="text-right">
+                <th style={{ width: 65 }}>U/M</th>
+                <th style={{ width: 125 }} className="text-right">
                   Rate
                 </th>
-                <th style={{ width: 86 }} className="text-right">
+                <th style={{ width: 137 }} className="text-right">
                   Amount
                 </th>
                 {canViewCost ? (
                   <>
-                    <th style={{ width: 70 }} className="text-right">
+                    <th style={{ width: 111 }} className="text-right">
                       Cost
                     </th>
-                    <th style={{ width: 54 }} className="text-right">
+                    <th style={{ width: 87 }} className="text-right">
                       GP%
                     </th>
                   </>
                 ) : null}
-                <th style={{ width: 30 }}>Tax</th>
+                <th style={{ width: 50 }}>Tax</th>
               </tr>
             </thead>
             <tbody>
@@ -244,10 +385,19 @@ export default async function InvoiceDetailPage({
                     <td className="text-center font-qbMono text-qb-inkMuted">
                       {line.lineNo}
                     </td>
-                    <td className="font-qbMono">
-                      {line.sku ?? (
-                        <span className="text-qb-inkMuted italic">
-                          {line.itemType === "SERVICE" ? "labor" : "manual"}
+                    <td className="font-qbMono font-semibold">
+                      {line.sku && line.productId && canOpenItems ? (
+                        <Link
+                          href={"/dashboard/items/" + line.productId}
+                          className="text-qb-blue hover:underline"
+                        >
+                          {line.sku}
+                        </Link>
+                      ) : line.sku ? (
+                        <span className="text-qb-ink">{line.sku}</span>
+                      ) : (
+                        <span className="text-qb-blue font-qb">
+                          {line.itemType === "SERVICE" ? "Labor" : "Manual"}
                         </span>
                       )}
                     </td>
@@ -289,19 +439,27 @@ export default async function InvoiceDetailPage({
                 <div className="text-qb">{invoice.memo}</div>
               </QbFieldset>
             ) : null}
-            <QbFieldset legend="Entered By">
-              <div className="text-qb">
-                {invoice.createdBy.fullName} ({invoice.createdBy.employeeCode}) on{" "}
-                {invoice.createdAt.toLocaleString("en-US")}
+            <div className="qb-field-card p-4 flex items-start gap-3">
+              <IconTile>
+                <IconPencil size={17} />
+              </IconTile>
+              <div className="min-w-0">
+                <div className="text-qb-md font-semibold text-qb-blue">
+                  Entered By
+                </div>
+                <div className="text-qb text-qb-ink pt-0.5">
+                  {invoice.createdBy.fullName} ({invoice.createdBy.employeeCode}) on{" "}
+                  {invoice.createdAt.toLocaleString("en-US")}
+                </div>
               </div>
-            </QbFieldset>
+            </div>
           </div>
 
-          <table className="qb-grid w-[290px] shrink-0 bg-white">
+          <table className="qb-grid qb-grid-sub w-[392px] shrink-0 bg-white rounded-qb-lg border border-qb-line overflow-hidden">
             <tbody>
               <tr>
-                <td className="font-bold">Subtotal</td>
-                <td className="qb-grid-num w-[100px]">
+                <td className="font-semibold text-qb-inkMuted">Subtotal</td>
+                <td className="qb-grid-num w-[136px]">
                   {formatMoney(invoice.subtotal)}
                 </td>
               </tr>
@@ -315,26 +473,22 @@ export default async function InvoiceDetailPage({
                 </td>
                 <td className="qb-grid-num">{formatMoney(invoice.taxTotal)}</td>
               </tr>
-              <tr className="bg-qb-gridSelect">
-                <td className="font-bold text-qb-md">Total</td>
-                <td className="qb-grid-num font-bold text-qb-md">
-                  {formatMoney(invoice.total)}
-                </td>
+              <tr className="qb-total-row">
+                <td>Total</td>
+                <td className="qb-grid-num">{formatMoney(invoice.total)}</td>
               </tr>
               <tr>
                 <td>Payments Applied</td>
                 <td className="qb-grid-num">{formatMoney(invoice.amountPaid)}</td>
               </tr>
-              <tr>
-                <td className="font-bold">Balance Due</td>
-                <td className="qb-grid-num font-bold">
-                  {formatMoney(invoice.balanceDue)}
-                </td>
+              <tr className="qb-balance-row">
+                <td>Balance Due</td>
+                <td className="qb-grid-num">{formatMoney(invoice.balanceDue)}</td>
               </tr>
               {canViewMargin ? (
                 <>
-                  <tr>
-                    <td colSpan={2} className="bg-qb-chromeDark h-[4px] p-0" />
+                  <tr className="qb-grid-gap">
+                    <td colSpan={2} />
                   </tr>
                   <tr>
                     <td className="text-qb-inkMuted">Total Cost</td>
@@ -343,7 +497,7 @@ export default async function InvoiceDetailPage({
                     </td>
                   </tr>
                   <tr>
-                    <td className="font-bold">Gross Profit</td>
+                    <td className="font-semibold text-qb-inkMuted">Gross Profit</td>
                     <td className="qb-grid-num font-bold">
                       {formatMoney(num(invoice.subtotal) - num(invoice.costTotal))}
                     </td>
@@ -365,25 +519,31 @@ export default async function InvoiceDetailPage({
 
         {/* Price overrides — audit view only */}
         {canViewAudit && overrides.length > 0 ? (
-          <QbFieldset legend="Price Overrides Recorded On This Invoice">
-            <table className="qb-grid bg-white">
+          <div className="qb-field-card p-4">
+            <div className="qb-card-heading pb-3">
+              <IconTile tone="amber">
+                <IconTag size={17} />
+              </IconTile>
+              Price Overrides Recorded on This Invoice
+            </div>
+            <table className="qb-grid qb-grid-sub bg-white">
               <thead>
                 <tr>
-                  <th style={{ width: 30 }}>Ln</th>
-                  <th style={{ width: 130 }}>Item</th>
-                  <th style={{ width: 70 }} className="text-right">
+                  <th style={{ width: 50 }}>Ln</th>
+                  <th style={{ width: 205 }}>Item</th>
+                  <th style={{ width: 111 }} className="text-right">
                     Minimum
                   </th>
-                  <th style={{ width: 70 }} className="text-right">
+                  <th style={{ width: 111 }} className="text-right">
                     Sold At
                   </th>
-                  <th style={{ width: 54 }} className="text-right">
+                  <th style={{ width: 87 }} className="text-right">
                     Below
                   </th>
-                  <th style={{ width: 80 }} className="text-right">
+                  <th style={{ width: 128 }} className="text-right">
                     Conceded
                   </th>
-                  <th style={{ width: 120 }}>Approved By</th>
+                  <th style={{ width: 189 }}>Approved By</th>
                   <th>Reason</th>
                 </tr>
               </thead>
@@ -402,15 +562,15 @@ export default async function InvoiceDetailPage({
                     <td className="qb-grid-num text-qb-red font-bold">
                       {formatMoney(o.concessionAmount)}
                     </td>
-                    <td title={o.approvedBy.fullName}>
+                    <td className="qb-cell-wrap" title={o.approvedBy.fullName}>
                       {o.approvedBy.employeeCode} &mdash; {o.approvedBy.fullName}
                     </td>
-                    <td className="whitespace-normal">{o.reason}</td>
+                    <td className="qb-cell-wrap">{o.reason}</td>
                   </tr>
                 ))}
               </tbody>
             </table>
-          </QbFieldset>
+          </div>
         ) : null}
 
         {/* GL posting — accounting view only */}
@@ -423,15 +583,15 @@ export default async function InvoiceDetailPage({
                   &middot; {entry.source}
                   {entry.isReversal ? " (reversal)" : ""}
                 </div>
-                <table className="qb-grid bg-white">
+                <table className="qb-grid qb-grid-sub bg-white">
                   <thead>
                     <tr>
-                      <th style={{ width: 60 }}>Account</th>
+                      <th style={{ width: 96 }}>Account</th>
                       <th>Name</th>
-                      <th style={{ width: 90 }} className="text-right">
+                      <th style={{ width: 142 }} className="text-right">
                         Debit
                       </th>
-                      <th style={{ width: 90 }} className="text-right">
+                      <th style={{ width: 142 }} className="text-right">
                         Credit
                       </th>
                     </tr>

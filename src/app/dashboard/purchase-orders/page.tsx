@@ -7,7 +7,8 @@ import { prisma } from "@/lib/db";
 import { formatMoney, formatQty, num, sumMoney } from "@/lib/money";
 import { QbWindow, QbPill, QbEmpty, QbButton, QbBanner } from "@/components/qb/Ui";
 
-export const metadata = { title: "Purchase Orders — Gill Truck Parts" };
+import { IconPO } from "@/components/qb/icons";
+export const metadata = { title: "Purchase Orders" };
 
 const FILTERS = [
   { key: "all", label: "All" },
@@ -27,7 +28,7 @@ export default async function PurchaseOrdersPage({
 
   if (!user.permissions.includes(PERM.PURCHASING_VIEW)) {
     return (
-      <QbWindow title="Purchase Orders">
+      <QbWindow icon={<IconPO />} title="Purchase Orders">
         <div className="p-3">
           <QbBanner variant="err" title="Access denied">
             Your role ({user.roleName}) cannot view purchasing.
@@ -79,7 +80,7 @@ export default async function PurchaseOrdersPage({
   const canReceive = user.permissions.includes(PERM.PURCHASING_RECEIVE);
 
   return (
-    <QbWindow
+    <QbWindow icon={<IconPO />}
       title="Purchase Orders"
       subtitle={"— " + purchaseOrders.length + " shown"}
       toolbar={
@@ -120,7 +121,7 @@ export default async function PurchaseOrdersPage({
         <input
           name="q"
           defaultValue={q}
-          className="qb-input max-w-[240px]"
+          className="qb-input max-w-[360px]"
           placeholder="PO number, vendor, or SKU"
           aria-label="Search purchase orders"
         />
@@ -137,22 +138,22 @@ export default async function PurchaseOrdersPage({
           </Link>
         </QbEmpty>
       ) : (
-        <table className="qb-grid">
+        <table className="qb-grid min-w-[1450px]">
           <thead>
             <tr>
-              <th style={{ width: 92 }}>P.O. No.</th>
-              <th style={{ width: 76 }}>Date</th>
+              <th style={{ width: 145 }}>P.O. No.</th>
+              <th style={{ width: 121 }}>Date</th>
               <th>Vendor</th>
-              <th style={{ width: 76 }}>Expected</th>
-              <th style={{ width: 40 }}>By</th>
-              <th style={{ width: 110 }} className="text-right">
+              <th style={{ width: 121 }}>Expected</th>
+              <th style={{ width: 65 }}>By</th>
+              <th style={{ width: 174 }} className="text-right">
                 Received
               </th>
-              <th style={{ width: 128 }}>Status</th>
-              <th style={{ width: 92 }} className="text-right">
+              <th style={{ width: 230 }}>Status</th>
+              <th style={{ width: 145 }} className="text-right">
                 Total
               </th>
-              <th style={{ width: 70 }}>&nbsp;</th>
+              <th style={{ width: 111 }}>&nbsp;</th>
             </tr>
           </thead>
           <tbody>

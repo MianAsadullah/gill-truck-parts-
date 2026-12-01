@@ -187,11 +187,11 @@ export function PayBillsForm({
       <div className="p-2 space-y-2">
         <div className="border border-qb-line bg-qb-chromeAlt p-2 flex flex-wrap gap-6 items-start">
           <div className="space-y-1">
-            <QbField label="Pay From" labelWidth={84} required>
+            <QbField label="Pay From" labelWidth={126} required>
               <QbSelect
                 value={bankAccountId}
                 onChange={(e) => setBankAccountId(e.target.value)}
-                className="max-w-[240px]"
+                className="max-w-[360px]"
               >
                 {bankAccounts.map((a) => (
                   <option key={a.id} value={a.id}>
@@ -200,21 +200,21 @@ export function PayBillsForm({
                 ))}
               </QbSelect>
             </QbField>
-            <QbField label="Date" labelWidth={84}>
+            <QbField label="Date" labelWidth={126}>
               <QbInput
                 type="date"
                 value={paymentDate}
                 onChange={(e) => setPaymentDate(e.target.value)}
-                className="max-w-[140px]"
+                className="max-w-[210px]"
               />
             </QbField>
           </div>
           <div className="space-y-1">
-            <QbField label="Method" labelWidth={78}>
+            <QbField label="Method" labelWidth={117}>
               <QbSelect
                 value={method}
                 onChange={(e) => setMethod(e.target.value as typeof method)}
-                className="max-w-[160px]"
+                className="max-w-[240px]"
               >
                 <option value="CHECK">Check</option>
                 <option value="ACH">ACH / Transfer</option>
@@ -223,16 +223,16 @@ export function PayBillsForm({
                 <option value="OTHER">Other</option>
               </QbSelect>
             </QbField>
-            <QbField label="Ref / Check" labelWidth={78}>
+            <QbField label="Ref / Check" labelWidth={117}>
               <QbInput
                 value={referenceNo}
                 onChange={(e) => setReferenceNo(e.target.value)}
-                className="max-w-[140px] font-qbMono"
+                className="max-w-[210px] font-qbMono"
               />
             </QbField>
           </div>
           <div className="flex-1 min-w-[220px] space-y-1">
-            <QbField label="Memo" labelWidth={54}>
+            <QbField label="Memo" labelWidth={81}>
               <QbInput value={memo} onChange={(e) => setMemo(e.target.value)} maxLength={500} />
             </QbField>
             <div className="flex gap-1 pt-1">
@@ -256,13 +256,13 @@ export function PayBillsForm({
             <table className="qb-grid">
               <thead>
                 <tr>
-                  <th style={{ width: 90 }}>Invoice No.</th>
+                  <th style={{ width: 142 }}>Invoice No.</th>
                   <th>Vendor</th>
-                  <th style={{ width: 80 }}>Bill Date</th>
-                  <th style={{ width: 80 }}>Due</th>
-                  <th style={{ width: 60 }} className="text-right">Overdue</th>
-                  <th style={{ width: 96 }} className="text-right">Amount Due</th>
-                  <th style={{ width: 100 }} className="text-right">Payment</th>
+                  <th style={{ width: 128 }}>Bill Date</th>
+                  <th style={{ width: 128 }}>Due</th>
+                  <th style={{ width: 96 }} className="text-right">Overdue</th>
+                  <th style={{ width: 152 }} className="text-right">Amount Due</th>
+                  <th style={{ width: 159 }} className="text-right">Payment</th>
                 </tr>
               </thead>
               <tbody>

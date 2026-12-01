@@ -12,6 +12,7 @@ import {
   type PriceOverrideRequest,
 } from "@/lib/validation/invoice";
 import { createInvoice } from "@/server/actions/invoices";
+import { editInvoice } from "@/server/actions/invoice-edit";
 import { checkLinePrice, resolvePrice, type PricingProduct } from "@/lib/pricing";
 import { extend, formatMoney, formatPercent, formatQty, round2, sumMoney } from "@/lib/money";
 import { cn } from "@/lib/cn";
@@ -96,6 +97,8 @@ function blankLine(lineNo: number): InvoiceLineValues {
     productId: null,
     isManual: false,
     itemType: "INVENTORY",
+    isCoreCharge: false,
+    coreForProductId: null,
     sku: null,
     description: "",
     quantity: 1,
@@ -151,6 +154,17 @@ export interface InvoiceFormProps {
     fullName: string;
     roleName: string;
   };
+  /**
+   * When set, the form is editing this posted invoice rather than
+   * writing a new one. Saving reverses the original and raises a
+   * replacement — see `editInvoice`.
+   */
+  editing?: {
+    id: string;
+    invoiceNo: string;
+    values: InvoiceFormValues;
+    customer: CustomerSearchItem;
+  } | null;
   /** Role holds inventory.view_cost. */
   canViewCost: boolean;
   /** Role may price below minimum without a second signature. */
@@ -162,6 +176,7 @@ export interface InvoiceFormProps {
 }
 
 export function InvoiceForm({
+  editing = null,
   nextInvoiceNo,
   terms,
   taxCodes,
@@ -196,7 +211,9 @@ export function InvoiceForm({
     [currentUser.id, defaultTaxCodeId],
   );
 
-  const [customer, setCustomer] = React.useState<CustomerSearchItem | null>(null);
+  const [customer, setCustomer] = React.useState<CustomerSearchItem | null>(
+    editing?.customer ?? null,
+  );
   const [lineMeta, setLineMeta] = React.useState<Record<string, LineMeta>>({});
   const [customerOpen, setCustomerOpen] = React.useState(false);
   const [itemLookup, setItemLookup] = React.useState<{ index: number } | null>(null);
@@ -219,10 +236,10 @@ export function InvoiceForm({
   } = useForm<InvoiceFormValues>({
     resolver: zodResolver(invoiceFormSchema),
     mode: "onSubmit",
-    defaultValues: emptyForm(),
+    defaultValues: editing ? editing.values : emptyForm(),
   });
 
-  const { fields, append, remove, update } = useFieldArray({
+  const { fields, append, insert, remove, update } = useFieldArray({
     control,
     name: "lines",
   });
@@ -371,9 +388,40 @@ export function InvoiceForm({
         unitOfMeasure: item.unitOfMeasure,
         rate: priced.price,
         isTaxable: item.isTaxable,
+        isCoreCharge: false,
+        coreForProductId: null,
         // A new part invalidates any override attached to the old one.
         override: null,
       });
+
+      // A rebuildable unit carries a refundable core deposit. Adding it
+      // automatically is the point: a counter that has to remember to key
+      // the core by hand will forget, and the shop eats the cost of every
+      // forgotten one.
+      if (item.coreCharge > 0) {
+        // Directly beneath its part, not appended at the end. On a
+        // multi-part ticket the cores would otherwise pile up detached
+        // from what they belong to, and the counter reads the invoice out
+        // to the customer in order.
+        insert(index + 1, {
+          key: newKey(),
+          lineNo: index + 2,
+          productId: null,
+          isManual: true,
+          itemType: "OTHER_CHARGE",
+          isCoreCharge: true,
+          coreForProductId: item.id,
+          sku: null,
+          description: "Core deposit — " + item.sku,
+          quantity: asNumber(current?.quantity) || 1,
+          unitOfMeasure: "EA",
+          rate: item.coreCharge,
+          // Core deposits are refundable and not a sale, so they are not
+          // taxed. A jurisdiction that taxes them would flip this one flag.
+          isTaxable: false,
+          override: null,
+        });
+      }
 
       setStatusMessage(
         item.sku +
@@ -538,14 +586,20 @@ export function InvoiceForm({
       }
 
       setSubmitting(true);
-      setStatusMessage("Saving invoice...");
+      setStatusMessage(editing ? "Replacing invoice..." : "Saving invoice...");
 
       try {
-        const result = await createInvoice({
+        const payload = {
           ...values,
           postToLedger,
           lines: kept.map((k) => k.line),
-        });
+        };
+        // Editing goes through its own action: it reverses the original
+        // and raises a replacement, rather than mutating a document the
+        // ledger already describes.
+        const result = editing
+          ? await editInvoice(editing.id, payload)
+          : await createInvoice(payload);
 
         if (!result.ok) {
           setFormError(result.error);
@@ -836,7 +890,7 @@ export function InvoiceForm({
               <QbField
                 label="Customer:Job"
                 htmlFor="customer-field"
-                labelWidth={78}
+                labelWidth={117}
                 required
                 error={errors.customerId?.message}
               >
@@ -851,7 +905,7 @@ export function InvoiceForm({
                     }
                     placeholder="Press Find to choose a customer"
                     invalid={!!errors.customerId}
-                    className="max-w-[340px] cursor-pointer"
+                    className="max-w-[510px] cursor-pointer"
                     onMouseDown={() => setCustomerOpen(true)}
                   />
                   <QbButton size="sm" onClick={() => setCustomerOpen(true)}>
@@ -911,26 +965,26 @@ export function InvoiceForm({
             </div>
 
             {/* Right-hand date / number block */}
-            <div className="w-[292px] shrink-0 space-y-1">
+            <div className="w-[480px] shrink-0 space-y-1">
               <QbField
                 label="Date"
                 htmlFor="invoiceDate"
-                labelWidth={80}
+                labelWidth={120}
                 error={errors.invoiceDate?.message}
               >
                 <QbInput
                   id="invoiceDate"
                   type="date"
                   {...register("invoiceDate")}
-                  className="max-w-[130px]"
+                  className="max-w-[195px]"
                 />
               </QbField>
 
-              <QbField label="Invoice #" labelWidth={80}>
+              <QbField label="Invoice #" labelWidth={120}>
                 <QbInput
                   readOnly
                   value={nextInvoiceNo}
-                  className="max-w-[110px] font-qbMono"
+                  className="max-w-[165px] font-qbMono"
                   title="Assigned when the invoice is saved"
                 />
               </QbField>
@@ -938,18 +992,18 @@ export function InvoiceForm({
               <QbField
                 label="Service Date"
                 htmlFor="serviceDate"
-                labelWidth={80}
+                labelWidth={120}
                 error={errors.serviceDate?.message}
               >
                 <QbInput
                   id="serviceDate"
                   type="date"
                   {...register("serviceDate")}
-                  className="max-w-[130px]"
+                  className="max-w-[195px]"
                 />
               </QbField>
 
-              <QbField label="License Plate" htmlFor="licensePlate" labelWidth={80}>
+              <QbField label="License Plate" htmlFor="licensePlate" labelWidth={120}>
                 {customer && customer.vehicles.length > 1 ? (
                   <Controller
                     control={control}
@@ -963,7 +1017,7 @@ export function InvoiceForm({
                           const vehicle = customer.vehicles.find((v) => v.id === id);
                           setValue("licensePlate", vehicle?.licensePlate ?? "");
                         }}
-                        className="max-w-[180px]"
+                        className="max-w-[270px]"
                       >
                         <option value="">-- select vehicle --</option>
                         {customer.vehicles.map((v) => (
@@ -983,15 +1037,15 @@ export function InvoiceForm({
                   <QbInput
                     id="licensePlate"
                     {...register("licensePlate")}
-                    className="max-w-[130px] font-qbMono uppercase"
+                    className="max-w-[195px] font-qbMono uppercase"
                     placeholder="7ABC123"
                     maxLength={20}
                   />
                 )}
               </QbField>
 
-              <QbField label="Terms" htmlFor="termsId" labelWidth={80}>
-                <QbSelect id="termsId" {...register("termsId")} className="max-w-[160px]">
+              <QbField label="Terms" htmlFor="termsId" labelWidth={120}>
+                <QbSelect id="termsId" {...register("termsId")} className="max-w-[240px]">
                   <option value="">-- none --</option>
                   {terms.map((t) => (
                     <option key={t.id} value={t.id}>
@@ -1001,8 +1055,8 @@ export function InvoiceForm({
                 </QbSelect>
               </QbField>
 
-              <QbField label="Rep" htmlFor="repId" labelWidth={80}>
-                <QbSelect id="repId" {...register("repId")} className="max-w-[160px]">
+              <QbField label="Rep" htmlFor="repId" labelWidth={120}>
+                <QbSelect id="repId" {...register("repId")} className="max-w-[360px]">
                   {reps.map((r) => (
                     <option key={r.id} value={r.id}>
                       {r.employeeCode} &mdash; {r.fullName}
@@ -1011,20 +1065,20 @@ export function InvoiceForm({
                 </QbSelect>
               </QbField>
 
-              <QbField label="P.O. No." htmlFor="poNumber" labelWidth={80}>
+              <QbField label="P.O. No." htmlFor="poNumber" labelWidth={120}>
                 <QbInput
                   id="poNumber"
                   {...register("poNumber")}
-                  className="max-w-[130px] font-qbMono"
+                  className="max-w-[195px] font-qbMono"
                   placeholder="customer PO"
                 />
               </QbField>
 
-              <QbField label="Tax" htmlFor="taxCodeId" labelWidth={80}>
+              <QbField label="Tax" htmlFor="taxCodeId" labelWidth={120}>
                 <QbSelect
                   id="taxCodeId"
                   {...register("taxCodeId")}
-                  className="max-w-[180px]"
+                  className="max-w-[270px]"
                   disabled={customer?.taxExempt}
                 >
                   <option value="">-- non-taxable --</option>
@@ -1043,35 +1097,35 @@ export function InvoiceForm({
             <table className="qb-grid min-w-[980px]">
               <thead>
                 <tr>
-                  <th style={{ width: 26 }} title="Line number">
+                  <th style={{ width: 49 }} title="Line number">
                     #
                   </th>
-                  <th style={{ width: 128 }}>Item</th>
+                  <th style={{ width: 201 }}>Item</th>
                   <th>Description</th>
-                  <th style={{ width: 58 }} className="text-right">
+                  <th style={{ width: 94 }} className="text-right">
                     Qty
                   </th>
-                  <th style={{ width: 44 }}>U/M</th>
-                  <th style={{ width: 76 }} className="text-right">
+                  <th style={{ width: 72 }}>U/M</th>
+                  <th style={{ width: 121 }} className="text-right">
                     Rate
                   </th>
-                  <th style={{ width: 84 }} className="text-right">
+                  <th style={{ width: 133 }} className="text-right">
                     Amount
                   </th>
                   {canViewCost ? (
                     <>
-                      <th style={{ width: 66 }} className="text-right">
+                      <th style={{ width: 106 }} className="text-right">
                         Cost
                       </th>
-                      <th style={{ width: 52 }} className="text-right">
+                      <th style={{ width: 84 }} className="text-right">
                         GP%
                       </th>
                     </>
                   ) : null}
-                  <th style={{ width: 30 }} title="Taxable">
+                  <th style={{ width: 50 }} title="Taxable">
                     Tax
                   </th>
-                  <th style={{ width: 54 }}>&nbsp;</th>
+                  <th style={{ width: 87 }}>&nbsp;</th>
                 </tr>
               </thead>
               <tbody>
@@ -1332,14 +1386,14 @@ export function InvoiceForm({
                        flex flex-wrap gap-4 justify-between items-start"
           >
             <div className="flex-1 min-w-[260px] space-y-1">
-              <QbField label="Customer Message" labelWidth={100}>
+              <QbField label="Customer Message" labelWidth={150}>
                 <QbInput
                   {...register("customerMessage")}
                   placeholder="Thank you for your business."
                   maxLength={500}
                 />
               </QbField>
-              <QbField label="Memo (internal)" labelWidth={100}>
+              <QbField label="Memo (internal)" labelWidth={150}>
                 <QbInput
                   {...register("memo")}
                   placeholder="Not printed on the customer copy"
@@ -1356,11 +1410,11 @@ export function InvoiceForm({
               </div>
             </div>
 
-            <table className="qb-grid w-[266px] shrink-0" aria-label="Invoice totals">
+            <table className="qb-grid w-[400px] shrink-0" aria-label="Invoice totals">
               <tbody>
                 <tr>
                   <td className="font-bold">Subtotal</td>
-                  <td className="qb-grid-num w-[96px]">{formatMoney(calc.subtotal)}</td>
+                  <td className="qb-grid-num w-[144px]">{formatMoney(calc.subtotal)}</td>
                 </tr>
                 <tr>
                   <td>
@@ -1373,19 +1427,17 @@ export function InvoiceForm({
                   </td>
                   <td className="qb-grid-num">{formatMoney(calc.taxTotal)}</td>
                 </tr>
-                <tr className="bg-qb-gridSelect">
-                  <td className="font-bold text-qb-md">Total</td>
-                  <td className="qb-grid-num font-bold text-qb-md">
-                    {formatMoney(calc.total)}
-                  </td>
+                <tr className="qb-total-row">
+                  <td>Total</td>
+                  <td className="qb-grid-num">{formatMoney(calc.total)}</td>
                 </tr>
                 <tr>
                   <td className="text-qb-inkMuted">Payments Applied</td>
                   <td className="qb-grid-num text-qb-inkMuted">0.00</td>
                 </tr>
-                <tr>
-                  <td className="font-bold">Balance Due</td>
-                  <td className="qb-grid-num font-bold">{formatMoney(calc.total)}</td>
+                <tr className="qb-balance-row">
+                  <td>Balance Due</td>
+                  <td className="qb-grid-num">{formatMoney(calc.total)}</td>
                 </tr>
 
                 {/*
@@ -1395,8 +1447,8 @@ export function InvoiceForm({
                 */}
                 {canViewCost && calc.costTotal !== null ? (
                   <>
-                    <tr>
-                      <td colSpan={2} className="bg-qb-chromeDark h-[4px] p-0" />
+                    <tr className="qb-grid-gap">
+                      <td colSpan={2} />
                     </tr>
                     <tr>
                       <td className="text-qb-inkMuted">Total Cost</td>

@@ -242,13 +242,13 @@ export function ReceivePaymentForm({
       <div className="p-2 space-y-2">
         <div className="border border-qb-line bg-qb-chromeAlt p-2 flex flex-wrap gap-6 items-start">
           <div className="flex-1 min-w-[320px] space-y-1">
-            <QbField label="Received From" labelWidth={100} required>
+            <QbField label="Received From" labelWidth={150} required>
               <div className="flex items-stretch gap-1">
                 <QbInput
                   readOnly
                   value={customer ? customer.companyName + " (" + customer.customerNo + ")" : ""}
                   placeholder="Press Find to choose a customer"
-                  className="max-w-[300px] cursor-pointer"
+                  className="max-w-[450px] cursor-pointer"
                   onMouseDown={() => setLookupOpen(true)}
                 />
                 <QbButton size="sm" onClick={() => setLookupOpen(true)}>
@@ -261,13 +261,13 @@ export function ReceivePaymentForm({
                 Balance on file: <strong>{formatMoney(customer.balance)}</strong>
               </div>
             ) : null}
-            <QbField label="Memo" labelWidth={100}>
+            <QbField label="Memo" labelWidth={150}>
               <QbInput value={memo} onChange={(e) => setMemo(e.target.value)} maxLength={500} />
             </QbField>
           </div>
 
-          <div className="w-[290px] space-y-1">
-            <QbField label="Amount" labelWidth={88} required>
+          <div className="w-[470px] space-y-1">
+            <QbField label="Amount" labelWidth={132} required>
               <QbInput
                 type="number"
                 step="0.01"
@@ -275,23 +275,23 @@ export function ReceivePaymentForm({
                 numeric
                 value={amountRaw}
                 onChange={(e) => setAmountRaw(e.target.value)}
-                className="max-w-[140px]"
+                className="max-w-[210px]"
                 placeholder="0.00"
               />
             </QbField>
-            <QbField label="Date" labelWidth={88}>
+            <QbField label="Date" labelWidth={132}>
               <QbInput
                 type="date"
                 value={paymentDate}
                 onChange={(e) => setPaymentDate(e.target.value)}
-                className="max-w-[140px]"
+                className="max-w-[210px]"
               />
             </QbField>
-            <QbField label="Method" labelWidth={88}>
+            <QbField label="Method" labelWidth={132}>
               <QbSelect
                 value={method}
                 onChange={(e) => setMethod(e.target.value as typeof method)}
-                className="max-w-[160px]"
+                className="max-w-[240px]"
               >
                 <option value="CHECK">Check</option>
                 <option value="CASH">Cash</option>
@@ -301,18 +301,18 @@ export function ReceivePaymentForm({
                 <option value="OTHER">Other</option>
               </QbSelect>
             </QbField>
-            <QbField label="Check / Ref" labelWidth={88}>
+            <QbField label="Check / Ref" labelWidth={132}>
               <QbInput
                 value={referenceNo}
                 onChange={(e) => setReferenceNo(e.target.value)}
-                className="max-w-[140px] font-qbMono"
+                className="max-w-[210px] font-qbMono"
               />
             </QbField>
-            <QbField label="Deposit To" labelWidth={88}>
+            <QbField label="Deposit To" labelWidth={132}>
               <QbSelect
                 value={depositAccountId}
                 onChange={(e) => setDepositAccountId(e.target.value)}
-                className="max-w-[200px]"
+                className="max-w-[330px]"
               >
                 {depositAccounts.map((a) => (
                   <option key={a.id} value={a.id}>
@@ -351,14 +351,14 @@ export function ReceivePaymentForm({
             <table className="qb-grid">
               <thead>
                 <tr>
-                  <th style={{ width: 96 }}>Invoice</th>
-                  <th style={{ width: 86 }}>Date</th>
-                  <th style={{ width: 86 }}>Due</th>
-                  <th style={{ width: 64 }} className="text-right">Overdue</th>
+                  <th style={{ width: 152 }}>Invoice</th>
+                  <th style={{ width: 137 }}>Date</th>
+                  <th style={{ width: 137 }}>Due</th>
+                  <th style={{ width: 103 }} className="text-right">Overdue</th>
                   <th>&nbsp;</th>
-                  <th style={{ width: 96 }} className="text-right">Original</th>
-                  <th style={{ width: 96 }} className="text-right">Balance</th>
-                  <th style={{ width: 100 }} className="text-right">Payment</th>
+                  <th style={{ width: 152 }} className="text-right">Original</th>
+                  <th style={{ width: 152 }} className="text-right">Balance</th>
+                  <th style={{ width: 159 }} className="text-right">Payment</th>
                 </tr>
               </thead>
               <tbody>

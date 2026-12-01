@@ -5,6 +5,14 @@ import { PERM } from "@/lib/permissions";
 import { prisma } from "@/lib/db";
 import { formatMoney, formatQty, num, round4 } from "@/lib/money";
 import { QbWindow, QbPill, QbButton, QbBanner, QbFieldset } from "@/components/qb/Ui";
+import {
+  IconPO,
+  IconVendors,
+  IconCalendar,
+  IconTruck,
+  IconUser,
+  IconSettings,
+} from "@/components/qb/icons";
 import { PoStatusButtons } from "@/components/purchasing/PoStatusButtons";
 
 export default async function PurchaseOrderDetailPage({
@@ -18,7 +26,7 @@ export default async function PurchaseOrderDetailPage({
   if (!user) redirect("/login");
   if (!user.permissions.includes(PERM.PURCHASING_VIEW)) {
     return (
-      <QbWindow title="Purchase Order">
+      <QbWindow icon={<IconPO />} title="Purchase Order">
         <div className="p-3">
           <QbBanner variant="err" title="Access denied">
             Your role cannot view purchasing.
@@ -57,7 +65,7 @@ export default async function PurchaseOrderDetailPage({
   const unbilledReceipts = po.receipts.filter((r) => !r.isBilled);
 
   return (
-    <QbWindow
+    <QbWindow icon={<IconPO />}
       title={"Purchase Order " + po.poNumber}
       subtitle={"— " + po.vendor.companyName}
       toolbar={
@@ -71,11 +79,11 @@ export default async function PurchaseOrderDetailPage({
           ) : null}
           {canBill && unbilledReceipts.length > 0 ? (
             <Link href={"/dashboard/bills/new?receiptId=" + unbilledReceipts[0].id}>
-              <QbButton size="sm">Enter Bill</QbButton>
+              <QbButton variant="onTitle" size="sm">Enter Bill</QbButton>
             </Link>
           ) : null}
           <Link href="/dashboard/purchase-orders">
-            <QbButton size="sm">Close</QbButton>
+            <QbButton variant="onTitle" size="sm">Close</QbButton>
           </Link>
         </>
       }
@@ -98,10 +106,13 @@ export default async function PurchaseOrderDetailPage({
           <QbBanner variant="err" title="Cancelled" />
         ) : null}
 
-        <div className="bg-white border border-qb-line p-2 flex flex-wrap gap-6">
-          <div className="text-qb leading-[15px] min-w-[220px]">
-            <div className="qb-fieldset-legend">Vendor</div>
-            <div className="font-bold">{po.vendor.companyName}</div>
+        <div className="grid grid-cols-1 xl:grid-cols-[minmax(250px,0.9fr)_minmax(320px,1fr)_minmax(220px,0.7fr)] gap-3 items-stretch">
+          <div className="qb-field-card p-4 h-full text-qb leading-[21px]">
+            <div className="qb-card-heading text-qb-md pb-2">
+              <IconVendors size={18} className="text-qb-blue" />
+              Vendor
+            </div>
+            <div className="text-qb-md font-bold text-qb-ink">{po.vendor.companyName}</div>
             {po.vendor.contactName ? <div>{po.vendor.contactName}</div> : null}
             {po.vendor.address1 ? <div>{po.vendor.address1}</div> : null}
             <div>
@@ -114,61 +125,79 @@ export default async function PurchaseOrderDetailPage({
             ) : null}
           </div>
 
-          <table className="qb-grid w-[290px]">
-            <tbody>
-              <tr>
-                <td className="font-bold w-[104px]">P.O. No.</td>
-                <td className="font-qbMono">{po.poNumber}</td>
-              </tr>
-              <tr>
-                <td className="font-bold">Order Date</td>
-                <td className="font-qbMono">{po.orderDate.toLocaleDateString("en-US")}</td>
-              </tr>
-              <tr>
-                <td className="font-bold">Expected</td>
-                <td className="font-qbMono">
-                  {po.expectedDate?.toLocaleDateString("en-US") ?? "—"}
-                </td>
-              </tr>
-              <tr>
-                <td className="font-bold">Ship Via</td>
-                <td>{po.shipVia ?? "—"}</td>
-              </tr>
-              <tr>
-                <td className="font-bold">Status</td>
-                <td>
-                  <QbPill status={po.status} />
-                </td>
-              </tr>
-              <tr>
-                <td className="font-bold">Raised By</td>
-                <td>{po.createdBy.employeeCode}</td>
-              </tr>
-            </tbody>
-          </table>
+          <div className="qb-field-card">
+            <div className="qb-field-card-row">
+              <span className="qb-field-card-label">
+                <IconPO size={16} />
+                P.O. No.
+              </span>
+              <span className="qb-field-card-value font-qbMono">{po.poNumber}</span>
+            </div>
+            <div className="qb-field-card-row">
+              <span className="qb-field-card-label">
+                <IconCalendar size={16} />
+                Order Date
+              </span>
+              <span className="qb-field-card-value font-qbMono">
+                {po.orderDate.toLocaleDateString("en-US")}
+              </span>
+            </div>
+            <div className="qb-field-card-row">
+              <span className="qb-field-card-label">
+                <IconCalendar size={16} />
+                Expected
+              </span>
+              <span className="qb-field-card-value font-qbMono">
+                {po.expectedDate?.toLocaleDateString("en-US") ?? "\u2014"}
+              </span>
+            </div>
+            <div className="qb-field-card-row">
+              <span className="qb-field-card-label">
+                <IconTruck size={16} />
+                Ship Via
+              </span>
+              <span className="qb-field-card-value">{po.shipVia ?? "\u2014"}</span>
+            </div>
+            <div className="qb-field-card-row">
+              <span className="qb-field-card-label">Status</span>
+              <span className="qb-field-card-value">
+                <QbPill status={po.status} />
+              </span>
+            </div>
+            <div className="qb-field-card-row">
+              <span className="qb-field-card-label">
+                <IconUser size={16} />
+                Raised By
+              </span>
+              <span className="qb-field-card-value">{po.createdBy.employeeCode}</span>
+            </div>
+          </div>
 
           {canEdit ? (
-            <div className="min-w-[180px]">
-              <div className="qb-fieldset-legend pb-1">Actions</div>
+            <div className="qb-field-card p-4 h-full">
+              <div className="qb-card-heading text-qb-md pb-3">
+                <IconSettings size={18} className="text-qb-blue" />
+                Actions
+              </div>
               <PoStatusButtons poId={po.id} status={po.status} />
             </div>
           ) : null}
         </div>
 
         {/* Lines */}
-        <div className="bg-white border border-qb-line overflow-x-auto">
+        <div className="bg-white border border-qb-line rounded-qb-lg overflow-x-auto">
           <table className="qb-grid min-w-[880px]">
             <thead>
               <tr>
-                <th style={{ width: 26 }}>#</th>
-                <th style={{ width: 120 }}>Item</th>
+                <th style={{ width: 49 }}>#</th>
+                <th style={{ width: 189 }}>Item</th>
                 <th>Description</th>
-                <th style={{ width: 100 }}>Vendor Part</th>
-                <th style={{ width: 52 }} className="text-right">Ord</th>
-                <th style={{ width: 52 }} className="text-right">Rcvd</th>
-                <th style={{ width: 58 }} className="text-right">Outstd</th>
-                <th style={{ width: 80 }} className="text-right">Unit Cost</th>
-                <th style={{ width: 88 }} className="text-right">Amount</th>
+                <th style={{ width: 159 }}>Vendor Part</th>
+                <th style={{ width: 84 }} className="text-right">Ord</th>
+                <th style={{ width: 84 }} className="text-right">Rcvd</th>
+                <th style={{ width: 94 }} className="text-right">Outstd</th>
+                <th style={{ width: 128 }} className="text-right">Unit Cost</th>
+                <th style={{ width: 140 }} className="text-right">Amount</th>
               </tr>
             </thead>
             <tbody>
@@ -257,14 +286,14 @@ export default async function PurchaseOrderDetailPage({
                     <span className="text-qb-amber"> &middot; not yet billed</span>
                   )}
                 </div>
-                <table className="qb-grid bg-white">
+                <table className="qb-grid qb-grid-sub bg-white">
                   <thead>
                     <tr>
-                      <th style={{ width: 30 }}>Ln</th>
-                      <th style={{ width: 130 }}>Item</th>
-                      <th style={{ width: 70 }} className="text-right">Qty</th>
-                      <th style={{ width: 90 }} className="text-right">Unit Cost</th>
-                      <th style={{ width: 90 }} className="text-right">Amount</th>
+                      <th style={{ width: 50 }}>Ln</th>
+                      <th style={{ width: 205 }}>Item</th>
+                      <th style={{ width: 111 }} className="text-right">Qty</th>
+                      <th style={{ width: 142 }} className="text-right">Unit Cost</th>
+                      <th style={{ width: 142 }} className="text-right">Amount</th>
                       <th>&nbsp;</th>
                     </tr>
                   </thead>

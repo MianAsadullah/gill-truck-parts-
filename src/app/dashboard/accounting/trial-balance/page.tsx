@@ -7,7 +7,8 @@ import { formatMoney, num, round2, sumMoney } from "@/lib/money";
 import { isDebitNormal } from "@/lib/ledger";
 import { QbWindow, QbBanner, QbButton, QbInput } from "@/components/qb/Ui";
 
-export const metadata = { title: "Trial Balance — Gill Truck Parts" };
+import { IconLedger } from "@/components/qb/icons";
+export const metadata = { title: "Trial Balance" };
 
 /**
  * Trial Balance (ACC).
@@ -28,7 +29,7 @@ export default async function TrialBalancePage({
 
   if (!user.permissions.includes(PERM.ACCOUNTING_VIEW_GL)) {
     return (
-      <QbWindow title="Trial Balance">
+      <QbWindow icon={<IconLedger />} title="Trial Balance">
         <div className="p-3">
           <QbBanner variant="err" title="Access denied">
             Your role ({user.roleName}) cannot view the general ledger.
@@ -85,7 +86,7 @@ export default async function TrialBalancePage({
   );
 
   return (
-    <QbWindow
+    <QbWindow icon={<IconLedger />}
       title="Trial Balance"
       subtitle={asOf ? "— as of " + asOf.toLocaleDateString("en-US") : "— all dates"}
       bodyClassName="bg-white"
@@ -136,10 +137,10 @@ export default async function TrialBalancePage({
         <table className="qb-grid">
           <thead>
             <tr>
-              <th style={{ width: 80 }}>Number</th>
+              <th style={{ width: 128 }}>Number</th>
               <th>Account</th>
-              <th style={{ width: 120 }} className="text-right">Debit</th>
-              <th style={{ width: 120 }} className="text-right">Credit</th>
+              <th style={{ width: 189 }} className="text-right">Debit</th>
+              <th style={{ width: 189 }} className="text-right">Credit</th>
             </tr>
           </thead>
           <tbody>

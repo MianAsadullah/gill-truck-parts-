@@ -115,6 +115,16 @@ export function parseMoneyInput(input: string): number | null {
   let s = String(input).trim();
   if (s === "" || s === "-" || s === "." || s === "-.") return null;
   let negative = false;
+
+  // Strip currency symbols and spaces BEFORE looking for accounting
+  // parentheses. Checking first meant "$(1,050.00)" — which is what a
+  // bank statement or a spreadsheet paste actually looks like — did not
+  // match the bracket test, and came back POSITIVE 1050. A sign flip on
+  // money is the worst kind of parsing bug: it produces a plausible
+  // number rather than an error.
+  s = s.replace(/[\s$£€¥]/g, "");
+  if (s === "") return null;
+
   if (s.startsWith("(") && s.endsWith(")")) {
     negative = true;
     s = s.slice(1, -1);

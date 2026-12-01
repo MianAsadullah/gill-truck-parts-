@@ -1,10 +1,18 @@
 import type { Config } from "tailwindcss";
 
 /**
- * Design tokens reverse-engineered from QuickBooks Desktop Enterprise 2021
- * (Wholesale & Manufacturing edition). The goal is a dense, Win32-era
- * data-entry surface: 11px Tahoma, 20px grid rows, 1px hairline borders,
- * inset field bevels, and gradient chrome.
+ * Design tokens — "Xalovo" modern ERP theme.
+ *
+ * The application keeps QuickBooks Desktop's information architecture (menu
+ * bar, shortcut rail, document windows, dense transaction grids) because
+ * that is what the staff know. The *visual* layer is modern: deep navy
+ * rail, vivid blue document headers, white cards on a light slate canvas,
+ * rounded controls and soft elevation.
+ *
+ * The `qb.*` namespace is deliberately preserved. Roughly fifty components
+ * reference these token names, so redefining the values here restyles the
+ * entire application without touching markup — and keeps the class hooks the
+ * end-to-end suites select on.
  */
 const config: Config = {
   content: ["./src/**/*.{ts,tsx}"],
@@ -12,97 +20,161 @@ const config: Config = {
     extend: {
       colors: {
         qb: {
-          // Window chrome / dialog backgrounds
-          chrome: "#F0F0F0",
-          chromeDark: "#E3E3E3",
-          chromeAlt: "#F7F7F7",
-          // Borders: `line` for hairlines, `border` for raised edges
-          line: "#D4D4D4",
-          border: "#ABADB3",
-          // Classic Windows text-field border
-          field: "#7F9DB9",
-          fieldFocus: "#0077C5",
-          // Left icon bar (QB 2018+ dark bar)
-          bar: "#2E3338",
-          barHover: "#3F464D",
-          barActive: "#0C5A8E",
-          barText: "#D8DDE2",
-          // Menu bar
-          menu: "#F5F5F5",
-          menuHover: "#D6E3F0",
-          // Transaction-form ribbon
-          ribbon: "#DCE7F2",
-          ribbonLine: "#A8BED4",
-          // Title bars
-          title: "#1C5F94",
-          titleAlt: "#2D7CB8",
-          // Brand accents
-          blue: "#0077C5",
-          blueDark: "#005B96",
-          green: "#2CA01C",
-          greenDark: "#218015",
-          // Grid
-          gridHeader: "#EDEDED",
-          gridLine: "#C9C9C9",
-          gridStripe: "#F6F8FA",
-          gridSelect: "#CCE4FF",
-          gridSelectBorder: "#3399FF",
-          // Semantic
-          red: "#C5221F",
-          amber: "#B8860B",
-          warnBg: "#FFF4CE",
-          warnBorder: "#E5C76B",
-          errBg: "#FDE7E9",
-          errBorder: "#E8A3A6",
-          okBg: "#E6F4EA",
-          // Text
-          ink: "#1A1A1A",
-          inkMuted: "#5A5A5A",
-          inkDisabled: "#9A9A9A",
+          // ── Surfaces ────────────────────────────────────────────────
+          /** App canvas behind the document windows. */
+          chrome: "#F1F5F9",
+          /** Slightly recessed fill: table header strips, inert inputs. */
+          chromeDark: "#E9EEF5",
+          /** Card interior tint for header blocks and fieldsets. */
+          chromeAlt: "#F8FAFC",
+
+          // ── Lines ───────────────────────────────────────────────────
+          /** Hairline divider inside a card. */
+          line: "#E8EDF4",
+          /** Card / control outline. */
+          border: "#D8E0EA",
+          /** Input border at rest. */
+          field: "#CBD5E1",
+          /** Input border on focus. */
+          fieldFocus: "#2563EB",
+
+          // ── Navigation rail ─────────────────────────────────────────
+          bar: "#0B1F3D",
+          barHover: "#17325A",
+          barActive: "#2563EB",
+          barText: "#C3D0E2",
+
+          // ── Top menu bar ────────────────────────────────────────────
+          menu: "#FFFFFF",
+          menuHover: "#EFF4FB",
+
+          // ── Document ribbon / toolbar strip ─────────────────────────
+          ribbon: "#F8FAFC",
+          ribbonLine: "#E4EAF2",
+
+          // ── Document header (the blue gradient band) ────────────────
+          title: "#1D4ED8",
+          titleAlt: "#2563EB",
+
+          // ── Brand accents ───────────────────────────────────────────
+          blue: "#2563EB",
+          blueDark: "#1D4ED8",
+          green: "#16A34A",
+          greenDark: "#15803D",
+
+          // ── Data grid ───────────────────────────────────────────────
+          /** Primary grid header fill (solid blue, white type). */
+          gridHeader: "#2563EB",
+          gridLine: "#EDF1F7",
+          gridStripe: "#FBFCFE",
+          gridSelect: "#DBEAFE",
+          gridSelectBorder: "#2563EB",
+
+          // ── Semantic ────────────────────────────────────────────────
+          red: "#DC2626",
+          amber: "#B45309",
+          warnBg: "#FFF7ED",
+          warnBorder: "#FDBA74",
+          errBg: "#FEF2F2",
+          errBorder: "#FCA5A5",
+          okBg: "#DCFCE7",
+
+          // ── Type ────────────────────────────────────────────────────
+          ink: "#0F172A",
+          inkMuted: "#64748B",
+          inkDisabled: "#94A3B8",
         },
       },
       fontFamily: {
-        // Tahoma is the authentic QB Desktop face; the rest are fallbacks
-        // that keep the same metrics on Linux/macOS.
-        qb: ['Tahoma', 'Verdana', 'Segoe UI', 'DejaVu Sans', 'sans-serif'],
-        qbMono: ['Consolas', 'Menlo', 'DejaVu Sans Mono', 'monospace'],
+        // Inter when the host has it, otherwise a modern system stack with
+        // the same metrics. No webfont request, so nothing blocks paint.
+        qb: [
+          "Inter",
+          "system-ui",
+          "-apple-system",
+          "Segoe UI",
+          "Roboto",
+          "Helvetica Neue",
+          "Arial",
+          "sans-serif",
+        ],
+        // Tabular figures for money columns.
+        qbMono: [
+          "ui-monospace",
+          "SF Mono",
+          "SFMono-Regular",
+          "Menlo",
+          "Consolas",
+          "DejaVu Sans Mono",
+          "monospace",
+        ],
       },
       fontSize: {
-        // Explicit px, not rem — QB does not scale with the root font.
-        "qb-xs": ["10px", "13px"],
-        "qb": ["11px", "15px"],
-        "qb-md": ["12px", "16px"],
-        "qb-lg": ["13px", "18px"],
-        "qb-xl": ["15px", "20px"],
-        "qb-2xl": ["18px", "24px"],
+        /*
+         * Measured against the approved mockup rather than chosen by eye.
+         *
+         * Method: both the mockup and a screenshot of the app were taken at
+         * 1672px wide (the layout is 1:1 — the navigation rail is 232px in
+         * the mockup, 236px here), then the cap height of the same words was
+         * measured in each. Inter's cap height is 0.7275em, so
+         * font-size = cap-height / 0.7275. The method calibrates: measuring
+         * this app returned its declared sizes exactly.
+         *
+         *   element            mockup cap -> size     was
+         *   grid body text          13px -> 17.9px    12.5px
+         *   rail nav item           13px -> 17.9px    12.5px
+         *   card field label        14px -> 19.2px    12.5px
+         *   rail wordmark           17px -> 23.4px    15px
+         *   document title          21px -> 28.9px    17px
+         *
+         * The old scale was ~1.4x too small throughout.
+         */
+        "qb-xs": ["14px", "19px"],
+        qb: ["17px", "24px"],
+        "qb-md": ["18px", "26px"],
+        "qb-lg": ["23px", "31px"],
+        "qb-xl": ["28px", "36px"],
+        "qb-2xl": ["32px", "42px"],
       },
       spacing: {
-        // 20px = one grid row; 22px = one input
-        row: "20px",
-        input: "22px",
-      },
-      boxShadow: {
-        // Inset bevel for text inputs
-        "qb-inset": "inset 1px 1px 0 0 rgba(0,0,0,0.10)",
-        // Raised push-button
-        "qb-btn": "inset 0 1px 0 0 rgba(255,255,255,0.85), 0 1px 1px 0 rgba(0,0,0,0.12)",
-        "qb-btn-active": "inset 0 1px 2px 0 rgba(0,0,0,0.22)",
-        // Floating window / modal
-        "qb-window": "0 2px 10px 0 rgba(0,0,0,0.26), 0 0 0 1px rgba(0,0,0,0.14)",
-        "qb-dropdown": "0 3px 8px 0 rgba(0,0,0,0.22), 0 0 0 1px #ABADB3",
-      },
-      backgroundImage: {
-        "qb-chrome": "linear-gradient(to bottom, #FAFAFA 0%, #ECECEC 100%)",
-        "qb-btn": "linear-gradient(to bottom, #FDFDFD 0%, #E8E8E8 100%)",
-        "qb-btn-hover": "linear-gradient(to bottom, #FFFFFF 0%, #DCE7F2 100%)",
-        "qb-grid-header": "linear-gradient(to bottom, #FBFBFB 0%, #E6E6E6 100%)",
-        "qb-title": "linear-gradient(to bottom, #2D7CB8 0%, #1C5F94 100%)",
-        "qb-ribbon": "linear-gradient(to bottom, #EAF2FA 0%, #D3E1F0 100%)",
-        "qb-green": "linear-gradient(to bottom, #35B823 0%, #248016 100%)",
+        /** One grid row. */
+        row: "48px",
+        /** One input. */
+        input: "42px",
       },
       borderRadius: {
-        // QB Desktop is essentially square. 2px is the maximum.
-        qb: "2px",
+        qb: "8px",
+        "qb-lg": "12px",
+        "qb-xl": "16px",
+      },
+      boxShadow: {
+        // Inputs are flat with a border now; the "inset" token is kept so
+        // existing classes resolve, but renders as a whisper.
+        "qb-inset": "inset 0 1px 1px 0 rgba(15,23,42,0.03)",
+        "qb-btn": "0 1px 2px 0 rgba(15,23,42,0.05)",
+        "qb-btn-active": "inset 0 1px 2px 0 rgba(15,23,42,0.12)",
+        /** Card / document window elevation. */
+        "qb-window":
+          "0 1px 2px 0 rgba(15,23,42,0.04), 0 4px 16px -4px rgba(15,23,42,0.10)",
+        "qb-dropdown":
+          "0 4px 6px -2px rgba(15,23,42,0.06), 0 12px 28px -6px rgba(15,23,42,0.18)",
+        /** Focus ring for keyboard navigation. */
+        "qb-focus": "0 0 0 3px rgba(37,99,235,0.18)",
+      },
+      backgroundImage: {
+        "qb-chrome": "linear-gradient(to bottom, #FFFFFF 0%, #F8FAFC 100%)",
+        "qb-btn": "linear-gradient(to bottom, #FFFFFF 0%, #F8FAFC 100%)",
+        "qb-btn-hover": "linear-gradient(to bottom, #FFFFFF 0%, #EFF4FB 100%)",
+        "qb-grid-header": "linear-gradient(to bottom, #2563EB 0%, #1D4ED8 100%)",
+        /** The document header band. */
+        "qb-title": "linear-gradient(135deg, #2563EB 0%, #1D4ED8 55%, #1E40AF 100%)",
+        "qb-ribbon": "linear-gradient(to bottom, #FFFFFF 0%, #F8FAFC 100%)",
+        "qb-green": "linear-gradient(to bottom, #22C55E 0%, #16A34A 100%)",
+        /** Navigation rail. */
+        "qb-rail": "linear-gradient(180deg, #0D2347 0%, #0B1F3D 45%, #091A34 100%)",
+      },
+      transitionDuration: {
+        qb: "120ms",
       },
     },
   },

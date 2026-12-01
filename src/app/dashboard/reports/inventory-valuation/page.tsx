@@ -4,9 +4,10 @@ import { PERM } from "@/lib/permissions";
 import { prisma } from "@/lib/db";
 import { formatMoney, formatPercent, formatQty, marginPct, num, round2, sumMoney } from "@/lib/money";
 import { QbWindow, QbBanner, QbEmpty } from "@/components/qb/Ui";
+import { IconReport } from "@/components/qb/icons";
 import { cn } from "@/lib/cn";
 
-export const metadata = { title: "Inventory Valuation — Gill Truck Parts" };
+export const metadata = { title: "Inventory Valuation" };
 
 /**
  * Inventory Valuation Summary (REP).
@@ -23,7 +24,7 @@ export default async function InventoryValuationPage() {
 
   if (!user.permissions.includes(PERM.REPORTS_VIEW_INVENTORY_VALUATION)) {
     return (
-      <QbWindow title="Inventory Valuation">
+      <QbWindow icon={<IconReport />} title="Inventory Valuation">
         <div className="p-3">
           <QbBanner variant="err" title="Access denied">
             Inventory valuation is quantity multiplied by purchase cost, so it is restricted
@@ -70,8 +71,26 @@ export default async function InventoryValuationPage() {
   const glBalance = glInventory ? num(glInventory.balance) : null;
   const drift = glBalance === null ? null : round2(glBalance - totalAsset);
 
+  /**
+   * Tolerance for the reconciliation below.
+   *
+   * Average cost is carried at 4 dp but every GL posting is rounded to
+   * cents, so each line's extended value can differ from what was actually
+   * posted by up to half a cent. Across the catalogue those half-cents
+   * accumulate: with 22 stocked parts the two figures can legitimately sit
+   * about a dime apart without anything being wrong.
+   *
+   * Half a cent per stocked line is therefore the honest threshold. A real
+   * problem — a missing posting, an adjustment that skipped the ledger —
+   * is orders of magnitude larger than this and still trips the alarm.
+   */
+  const tolerance = Math.max(0.005, rows.length * 0.005);
+  const driftIsMaterial = drift !== null && Math.abs(drift) > tolerance;
+  const driftIsRounding =
+    drift !== null && !driftIsMaterial && Math.abs(drift) >= 0.005;
+
   return (
-    <QbWindow
+    <QbWindow icon={<IconReport />}
       title="Inventory Valuation Summary"
       subtitle={"— " + rows.length + " stocked items"}
       bodyClassName="bg-white"
@@ -84,7 +103,7 @@ export default async function InventoryValuationPage() {
           </QbBanner>
         ) : null}
 
-        {drift !== null && Math.abs(drift) > 0.005 ? (
+        {driftIsMaterial ? (
           <QbBanner variant="err" title="Valuation does not agree with the ledger">
             The Inventory Asset account ({glInventory?.number}) shows{" "}
             {formatMoney(glBalance ?? 0)} but the items below total {formatMoney(totalAsset)}
@@ -94,6 +113,13 @@ export default async function InventoryValuationPage() {
         ) : drift !== null ? (
           <QbBanner variant="ok">
             Agrees with the Inventory Asset account ({formatMoney(glBalance ?? 0)}).
+            {driftIsRounding ? (
+              <span className="text-qb-inkMuted">
+                {" "}
+                Off by {formatMoney(Math.abs(drift))} from rounding average cost
+                to cents across {rows.length} lines &mdash; within tolerance.
+              </span>
+            ) : null}
           </QbBanner>
         ) : null}
 
@@ -103,22 +129,22 @@ export default async function InventoryValuationPage() {
           <table className="qb-grid">
             <thead>
               <tr>
-                <th style={{ width: 130 }}>Item</th>
+                <th style={{ width: 205 }}>Item</th>
                 <th>Description</th>
-                <th style={{ width: 110 }}>Category</th>
-                <th style={{ width: 64 }} className="text-right">On Hand</th>
-                <th style={{ width: 78 }} className="text-right">Avg Cost</th>
-                <th style={{ width: 104 }} className="text-right">Asset Value</th>
-                <th style={{ width: 78 }} className="text-right">Price</th>
-                <th style={{ width: 104 }} className="text-right">Retail Value</th>
-                <th style={{ width: 54 }} className="text-right">GP%</th>
+                <th style={{ width: 174 }}>Category</th>
+                <th style={{ width: 103 }} className="text-right">On Hand</th>
+                <th style={{ width: 125 }} className="text-right">Avg Cost</th>
+                <th style={{ width: 164 }} className="text-right">Asset Value</th>
+                <th style={{ width: 125 }} className="text-right">Price</th>
+                <th style={{ width: 164 }} className="text-right">Retail Value</th>
+                <th style={{ width: 87 }} className="text-right">GP%</th>
               </tr>
             </thead>
             <tbody>
               {rows.map((r) => (
                 <tr key={r.id} className={cn(r.negative && "bg-qb-errBg")}>
                   <td className="font-qbMono">{r.sku}</td>
-                  <td className="truncate" title={r.description}>{r.description}</td>
+                  <td className="qb-cell-wrap" title={r.description}>{r.description}</td>
                   <td className="truncate text-qb-xs">{r.category}</td>
                   <td className={cn("qb-grid-num", r.negative && "text-qb-red font-bold")}>
                     {formatQty(r.onHand)}

@@ -4,7 +4,8 @@ import { PERM } from "@/lib/permissions";
 import { AdjustForm } from "@/components/items/AdjustForm";
 import { QbWindow, QbBanner } from "@/components/qb/Ui";
 
-export const metadata = { title: "Adjust Quantity — Gill Truck Parts" };
+import { IconBox } from "@/components/qb/icons";
+export const metadata = { title: "Adjust Quantity" };
 
 export default async function AdjustPage() {
   const user = await getCurrentUser();
@@ -12,7 +13,7 @@ export default async function AdjustPage() {
 
   if (!user.permissions.includes(PERM.INVENTORY_ADJUST)) {
     return (
-      <QbWindow title="Adjust Quantity on Hand">
+      <QbWindow icon={<IconBox />} title="Adjust Quantity on Hand">
         <div className="p-3">
           <QbBanner variant="err" title="Access denied">
             Your role ({user.roleName}) cannot adjust inventory quantities.

@@ -2,252 +2,483 @@
 @tailwind components;
 @tailwind utilities;
 
+/*
+ * Component layer — "Xalovo" modern ERP theme.
+ *
+ * Same class names as the original QuickBooks Desktop skin, new visual
+ * treatment. Keeping the names means the whole application restyles from
+ * this file, and the end-to-end suites keep their selectors.
+ *
+ * The brief: QuickBooks' workflow and density of *information*, with the
+ * surface of a current SaaS product — rounded controls, soft elevation,
+ * generous padding, a deep navy rail and vivid blue document headers.
+ */
+
 @layer base {
-  html, body {
-    @apply font-qb text-qb text-qb-ink;
-    -webkit-font-smoothing: antialiased;
+  html,
+  body {
+    @apply font-qb text-qb text-qb-ink antialiased;
   }
   body {
     @apply bg-qb-chrome;
-    /* The app is a fixed desktop shell; only panes scroll. */
+    /* Fixed desktop shell; only panes scroll. */
     overflow: hidden;
   }
-  /* QB Desktop disables text selection on chrome, keeps it in data areas. */
-  .qb-chrome-nosel { user-select: none; }
 
-  /* Narrow, square scrollbars like a Win32 app. */
-  ::-webkit-scrollbar { width: 14px; height: 14px; }
-  ::-webkit-scrollbar-track { background: #F0F0F0; border-left: 1px solid #D4D4D4; }
-  ::-webkit-scrollbar-thumb {
-    background: #C8CDD2; border: 1px solid #ABADB3;
+  /* Tabular figures everywhere money is shown, so columns line up. */
+  .font-qbMono {
+    font-variant-numeric: tabular-nums;
+    letter-spacing: -0.01em;
   }
-  ::-webkit-scrollbar-thumb:hover { background: #B0B6BC; }
-  ::-webkit-scrollbar-corner { background: #F0F0F0; }
 
-  /* Remove the number-input spinners: QB uses plain text fields. */
+  .qb-chrome-nosel {
+    user-select: none;
+  }
+
+  /* Slim, modern scrollbars. */
+  ::-webkit-scrollbar {
+    width: 10px;
+    height: 10px;
+  }
+  ::-webkit-scrollbar-track {
+    background: transparent;
+  }
+  ::-webkit-scrollbar-thumb {
+    background: #CBD5E1;
+    border-radius: 999px;
+    border: 2px solid transparent;
+    background-clip: content-box;
+  }
+  ::-webkit-scrollbar-thumb:hover {
+    background: #94A3B8;
+    background-clip: content-box;
+  }
+  ::-webkit-scrollbar-corner {
+    background: transparent;
+  }
+
+  /* Number inputs keep plain text affordance. */
   input[type="number"]::-webkit-outer-spin-button,
-  input[type="number"]::-webkit-inner-spin-button { -webkit-appearance: none; margin: 0; }
-  input[type="number"] { -moz-appearance: textfield; }
+  input[type="number"]::-webkit-inner-spin-button {
+    -webkit-appearance: none;
+    margin: 0;
+  }
+  input[type="number"] {
+    -moz-appearance: textfield;
+  }
 
-  *:focus-visible { outline: none; }
+  *:focus-visible {
+    outline: none;
+  }
 }
 
 @layer components {
-  /* ─────────────────────────────────────────────────── Window / form chrome */
+  /* ──────────────────────────────────────────── Document window / card */
 
-  /* A floating "document window" — the Create Invoices window, a list, etc. */
   .qb-window {
-    @apply bg-white border border-qb-border shadow-qb-window;
+    @apply bg-white border border-qb-border rounded-qb-lg shadow-qb-window
+           overflow-hidden;
   }
+
+  /* The vivid blue band across the top of a document. */
   .qb-window-title {
-    @apply bg-qb-title text-white text-qb-md font-bold px-2 h-[24px]
-           flex items-center justify-between select-none;
+    @apply bg-qb-title text-white text-qb-xl font-semibold px-5 h-[68px]
+           flex items-center justify-between gap-3 select-none;
   }
-  /* The light blue tab strip under a transaction window's title bar. */
+
+  /* Command strip beneath the header. */
   .qb-ribbon {
-    @apply bg-qb-ribbon border-b border-qb-ribbonLine px-1 pt-1
-           flex items-end gap-0 select-none;
+    @apply bg-qb-ribbon border-b border-qb-ribbonLine px-3 pt-2
+           flex items-end gap-1 select-none;
   }
   .qb-ribbon-tab {
-    @apply text-qb px-3 h-[20px] flex items-center border border-transparent
-           border-b-0 cursor-pointer text-qb-inkMuted;
+    @apply text-qb font-medium px-4 h-[38px] flex items-center
+           rounded-t-qb cursor-pointer text-qb-inkMuted
+           border-b-2 border-transparent transition-colors duration-qb;
+  }
+  .qb-ribbon-tab:hover {
+    @apply text-qb-ink bg-white/70;
   }
   .qb-ribbon-tab-active {
-    @apply bg-white border-qb-ribbonLine text-qb-ink font-bold
-           relative top-[1px];
+    @apply bg-white text-qb-blue font-semibold border-b-qb-blue;
   }
-  /* Grouped command strip inside the ribbon, with a caption underneath. */
   .qb-ribbon-group {
-    @apply flex flex-col items-center px-2 border-r border-qb-ribbonLine/60;
+    @apply flex flex-col items-center px-3 py-1 gap-1
+           border-r border-qb-ribbonLine;
+  }
+  .qb-ribbon-group:last-child {
+    @apply border-r-0;
   }
   .qb-ribbon-group-label {
-    @apply text-qb-xs text-qb-inkMuted pt-[2px];
+    @apply text-qb-xs text-qb-inkMuted font-medium;
   }
 
-  /* ──────────────────────────────────────────────────────────────── Buttons */
+  /* ───────────────────────────────────────────────────────────── Buttons */
 
   .qb-btn {
-    @apply bg-qb-btn border border-qb-border rounded-qb text-qb px-3 h-[22px]
-           inline-flex items-center justify-center gap-1 shadow-qb-btn
-           cursor-pointer select-none whitespace-nowrap text-qb-ink;
+    @apply bg-white border border-qb-border rounded-qb text-qb font-medium
+           px-4 h-[42px] inline-flex items-center justify-center gap-1.5
+           shadow-qb-btn cursor-pointer select-none whitespace-nowrap
+           text-qb-ink transition-all duration-qb;
   }
-  .qb-btn:hover:not(:disabled) { @apply bg-qb-btn-hover border-qb-field; }
-  .qb-btn:active:not(:disabled) { @apply shadow-qb-btn-active bg-qb-chromeDark; }
+  .qb-btn:hover:not(:disabled) {
+    @apply bg-qb-menuHover border-qb-blue/40 text-qb-blue;
+  }
+  .qb-btn:active:not(:disabled) {
+    @apply scale-[0.98] shadow-none;
+  }
   .qb-btn:disabled {
-    @apply text-qb-inkDisabled cursor-not-allowed shadow-none bg-qb-chromeDark;
+    @apply text-qb-inkDisabled cursor-not-allowed shadow-none bg-qb-chromeDark
+           border-qb-border;
   }
-  .qb-btn:focus-visible { @apply ring-1 ring-qb-blue ring-offset-0; }
+  .qb-btn:focus-visible {
+    @apply shadow-qb-focus border-qb-blue;
+  }
 
   .qb-btn-primary {
-    @apply bg-qb-green border-qb-greenDark text-white font-bold;
+    @apply bg-qb-blue border-qb-blue text-white font-semibold
+           shadow-[0_1px_2px_0_rgba(37,99,235,0.3)];
   }
   .qb-btn-primary:hover:not(:disabled) {
-    @apply bg-qb-greenDark border-qb-greenDark;
-    background-image: none;
+    @apply bg-qb-blueDark border-qb-blueDark text-white;
   }
-  .qb-btn-sm { @apply h-[18px] px-2 text-qb-xs; }
-  /* Tiny square button, e.g. the dropdown arrow welded to a combo field. */
-  .qb-btn-icon {
-    @apply w-[18px] h-[20px] p-0 border border-qb-border bg-qb-btn
-           inline-flex items-center justify-center cursor-pointer
-           shadow-qb-btn text-qb-inkMuted;
+  .qb-btn-primary:disabled {
+    @apply bg-qb-blue/40 border-transparent text-white/80;
   }
-  .qb-btn-icon:hover { @apply bg-qb-btn-hover; }
 
-  /* ───────────────────────────────────────────────────────────────── Fields */
+  /* Header buttons sit on the blue band: white pills. */
+  .qb-btn-on-title {
+    @apply bg-white/95 border-transparent text-qb-ink font-semibold
+           shadow-[0_1px_3px_0_rgba(15,23,42,0.18)];
+  }
+  .qb-btn-on-title:hover:not(:disabled) {
+    @apply bg-white text-qb-blue border-transparent;
+  }
+
+  .qb-btn-sm {
+    @apply h-[34px] px-3 text-qb-xs;
+  }
+
+  .qb-btn-icon {
+    @apply w-[38px] h-[42px] p-0 border border-qb-field border-l-0
+           rounded-r-qb bg-white inline-flex items-center justify-center
+           cursor-pointer text-qb-inkMuted transition-colors duration-qb;
+  }
+  .qb-btn-icon:hover {
+    @apply bg-qb-menuHover text-qb-blue;
+  }
+
+  /* ───────────────────────────────────────────────────────────── Fields */
 
   .qb-label {
-    @apply text-qb text-qb-ink select-none;
+    @apply text-qb font-medium text-qb-inkMuted select-none;
   }
-  .qb-input {
-    @apply h-[20px] px-[3px] bg-white border border-qb-field text-qb
-           text-qb-ink shadow-qb-inset w-full;
-  }
-  .qb-input:focus { @apply border-qb-fieldFocus ring-1 ring-qb-blue/30; }
-  .qb-input:disabled, .qb-input[readonly] {
-    @apply bg-qb-chromeDark text-qb-inkMuted shadow-none;
-  }
-  .qb-input-err { @apply border-qb-red bg-qb-errBg; }
-  /* Money and quantity are right-aligned and tabular, always. */
-  .qb-input-num { @apply text-right font-qbMono; }
-  .qb-select {
-    @apply h-[20px] pl-[3px] pr-5 bg-white border border-qb-field text-qb
-           text-qb-ink shadow-qb-inset w-full appearance-none;
-    /* The Win32 drop-down triangle. Written as plain CSS rather than an
-       arbitrary `bg-[url(...)]` utility because the data URI contains
-       spaces, which Tailwind's class parser cannot carry through @apply. */
-    background-image: url("data:image/svg+xml;charset=utf-8,%3Csvg xmlns='http://www.w3.org/2000/svg' width='8' height='5' viewBox='0 0 8 5'%3E%3Cpath fill='%235A5A5A' d='M0 0h8L4 5z'/%3E%3C/svg%3E");
-    background-repeat: no-repeat;
-    background-position: right 5px center;
-  }
-  .qb-checkbox {
-    @apply w-[13px] h-[13px] border border-qb-field bg-white
-           accent-qb-blue align-middle;
-  }
-  /* The "field is a lookup" affordance: a combo box with an arrow. */
-  .qb-combo { @apply flex items-stretch w-full; }
-  .qb-combo > .qb-input { @apply border-r-0; }
 
-  /* ────────────────────────────────────────────────────────── Data grid */
+  .qb-input {
+    @apply h-[42px] px-3 bg-white border border-qb-field rounded-qb text-qb
+           text-qb-ink w-full transition-shadow duration-qb
+           placeholder:text-qb-inkDisabled;
+  }
+  .qb-input:focus {
+    @apply border-qb-fieldFocus shadow-qb-focus;
+  }
+  .qb-input:disabled,
+  .qb-input[readonly] {
+    @apply bg-qb-chromeAlt text-qb-inkMuted;
+  }
+  .qb-input-err {
+    @apply border-qb-red bg-qb-errBg;
+  }
+  .qb-input-err:focus {
+    @apply shadow-[0_0_0_3px_rgba(220,38,38,0.15)];
+  }
+  .qb-input-num {
+    @apply text-right font-qbMono;
+  }
+
+  .qb-select {
+    @apply h-[42px] pl-3 pr-9 bg-white border border-qb-field rounded-qb
+           text-qb text-qb-ink w-full appearance-none cursor-pointer
+           transition-shadow duration-qb;
+    background-image: url("data:image/svg+xml;charset=utf-8,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='8' viewBox='0 0 12 8' fill='none'%3E%3Cpath d='M1 1.5L6 6.5L11 1.5' stroke='%2364748B' stroke-width='1.6' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
+    background-repeat: no-repeat;
+    background-position: right 12px center;
+  }
+  .qb-select:focus {
+    @apply border-qb-fieldFocus shadow-qb-focus;
+  }
+  .qb-select:disabled {
+    @apply bg-qb-chromeAlt text-qb-inkMuted cursor-not-allowed;
+  }
+
+  .qb-checkbox {
+    @apply w-[19px] h-[19px] rounded-[5px] border border-qb-field bg-white
+           accent-qb-blue align-middle cursor-pointer;
+  }
+
+  .qb-combo {
+    @apply flex items-stretch w-full;
+  }
+  .qb-combo > .qb-input {
+    @apply rounded-r-none border-r-0;
+  }
+
+  /* ───────────────────────────────────────────────────────── Data grid */
 
   .qb-grid {
-    @apply w-full border-collapse text-qb;
-    /* Fixed layout keeps columns from jumping as the user types. */
+    @apply w-full border-separate text-qb;
+    border-spacing: 0;
     table-layout: fixed;
   }
-  .qb-grid thead th {
-    @apply bg-qb-grid-header border border-qb-gridLine text-qb-ink font-bold
-           h-[20px] px-[4px] text-left select-none sticky top-0 z-10
-           whitespace-nowrap;
+
+  /* Header: solid blue band, white type, rounded at the ends. */
+  .qb-grid :where(thead th) {
+    @apply bg-qb-gridHeader text-white font-semibold h-[48px] px-2
+           text-left select-none sticky top-0 z-10 whitespace-nowrap
+           border-b border-qb-blueDark;
   }
-  .qb-grid tbody td {
-    @apply border border-qb-gridLine h-[20px] px-[4px] align-middle
+  /*
+   * A grid whose header must NOT stick. The default sticky header is right
+   * for a long scrolling list, but inside a card — the cheque stub, a
+   * printed document — it detaches and floats over whatever sits above it.
+   */
+  .qb-grid-static :where(thead th) {
+    position: static;
+  }
+
+  .qb-grid :where(thead th:first-child) {
+    @apply rounded-tl-qb;
+  }
+  .qb-grid :where(thead th:last-child) {
+    @apply rounded-tr-qb;
+  }
+
+  .qb-grid :where(tbody td) {
+    @apply border-b border-qb-gridLine h-[48px] px-2 align-middle
            overflow-hidden whitespace-nowrap text-ellipsis;
   }
-  .qb-grid tbody tr:nth-child(even) { @apply bg-qb-gridStripe; }
-  .qb-grid tbody tr:hover { @apply bg-qb-menuHover; }
+  .qb-grid :where(tbody tr:hover) {
+    @apply bg-qb-chromeAlt;
+  }
   .qb-grid tbody tr.qb-row-selected {
     @apply bg-qb-gridSelect;
-    box-shadow: inset 0 0 0 1px #3399FF;
+    box-shadow: inset 2px 0 0 0 #2563EB;
   }
-  .qb-grid-num { @apply text-right font-qbMono; }
-  /* An input that sits flush inside a grid cell with no visible chrome
-     until focused — the QuickBooks line-item editing behaviour. */
-  .qb-cell-input {
-    @apply w-full h-[18px] px-[2px] bg-transparent border border-transparent
-           text-qb text-qb-ink;
+  .qb-grid :where(tfoot td) {
+    @apply bg-qb-chromeAlt border-t border-qb-border h-[48px] px-2
+           font-semibold;
   }
-  .qb-cell-input:hover { @apply border-qb-line bg-white; }
-  .qb-cell-input:focus {
-    @apply bg-white border-qb-fieldFocus ring-1 ring-qb-blue/30 relative z-10;
-  }
-  .qb-cell-input-num { @apply text-right font-qbMono; }
-  .qb-cell-input-err { @apply bg-qb-errBg border-qb-red; }
 
-  /* ────────────────────────────────────────────────────────────── Menu bar */
+  /*
+   * Subdued variant for a table nested inside a card that already has its
+   * own heading — the override register, a journal entry's lines. A second
+   * vivid blue band inside an existing panel reads as a second document
+   * rather than a detail of this one.
+   */
+  .qb-grid-sub :where(thead th) {
+    @apply bg-qb-chromeDark text-qb-ink border-b border-qb-border;
+  }
+
+  /* Section heading inside a table body (account type, role band). */
+  .qb-group-row td {
+    @apply bg-qb-chromeDark text-qb-ink font-semibold uppercase
+           tracking-[0.05em] text-qb-xs border-y border-qb-border;
+  }
+
+  /*
+   * A cell that holds prose — an audit summary, a permission description —
+   * rather than a value. Wraps, grows, and aligns to the top so the row
+   * reads as a paragraph instead of being cut off mid-word.
+   */
+  .qb-cell-wrap {
+    @apply whitespace-normal overflow-visible align-top py-3 leading-[22px];
+    height: auto;
+    text-overflow: clip;
+  }
+
+  /* A spacer row inside a totals stack. */
+  .qb-grid tbody tr.qb-grid-gap td {
+    @apply h-[10px] p-0 bg-transparent border-b-0;
+  }
+
+  /* Totals emphasis rows. */
+  .qb-total-row td {
+    @apply bg-qb-gridSelect text-qb-blueDark font-bold text-qb-md;
+  }
+  .qb-balance-row td {
+    @apply bg-qb-okBg text-qb-greenDark font-bold;
+  }
+  .qb-grid-num {
+    @apply text-right font-qbMono;
+  }
+
+  /* Borderless until touched — inline grid editing. */
+  .qb-cell-input {
+    @apply w-full h-[38px] px-2 bg-transparent border border-transparent
+           rounded-[6px] text-qb text-qb-ink transition-all duration-qb;
+  }
+  .qb-cell-input:hover {
+    @apply border-qb-field bg-white;
+  }
+  .qb-cell-input:focus {
+    @apply bg-white border-qb-fieldFocus shadow-qb-focus relative z-10;
+  }
+  .qb-cell-input-num {
+    @apply text-right font-qbMono;
+  }
+  .qb-cell-input-err {
+    @apply bg-qb-errBg border-qb-red;
+  }
+
+  /* ──────────────────────────────────────────────────────── Menu bar */
 
   .qb-menubar {
-    @apply bg-qb-menu border-b border-qb-line h-[22px] flex items-stretch
+    @apply bg-qb-menu border-b border-qb-border h-[62px] flex items-center
            text-qb select-none;
   }
   .qb-menubar-item {
-    @apply px-[9px] flex items-center cursor-pointer text-qb-ink;
+    @apply px-3 h-[38px] flex items-center rounded-qb cursor-pointer
+           text-qb-ink font-medium transition-colors duration-qb;
   }
-  .qb-menubar-item:hover, .qb-menubar-item-open {
-    @apply bg-qb-menuHover border-x border-qb-ribbonLine;
+  .qb-menubar-item:hover,
+  .qb-menubar-item-open {
+    @apply bg-qb-menuHover text-qb-blue;
   }
+
   .qb-dropdown {
-    @apply absolute bg-white shadow-qb-dropdown py-[2px] min-w-[200px] z-50;
+    @apply absolute bg-white rounded-qb-lg shadow-qb-dropdown py-1.5
+           min-w-[232px] z-50 border border-qb-line;
   }
   .qb-dropdown-item {
-    @apply flex items-center justify-between gap-6 px-6 h-[20px] text-qb
-           cursor-pointer text-qb-ink;
+    @apply flex items-center justify-between gap-6 mx-1.5 px-3 h-[36px]
+           rounded-qb text-qb cursor-pointer text-qb-ink
+           transition-colors duration-qb;
   }
-  .qb-dropdown-item:hover { @apply bg-qb-blue text-white; }
+  .qb-dropdown-item:hover {
+    @apply bg-qb-menuHover text-qb-blue;
+  }
   .qb-dropdown-item-disabled {
     @apply text-qb-inkDisabled pointer-events-none;
   }
-  .qb-dropdown-sep { @apply my-[3px] border-t border-qb-line mx-1; }
+  .qb-dropdown-sep {
+    @apply my-1.5 border-t border-qb-line;
+  }
 
-  /* ──────────────────────────────────────────────────────── Left icon bar */
+  /* ─────────────────────────────────────────────── Navigation rail */
 
-  .qb-iconbar { @apply bg-qb-bar text-qb-barText flex flex-col select-none; }
+  .qb-iconbar {
+    @apply bg-qb-rail text-qb-barText flex flex-col select-none;
+  }
   .qb-iconbar-section {
-    @apply text-qb-xs uppercase tracking-wide text-qb-barText/55 px-3 pt-3 pb-1;
+    @apply text-qb-xs font-semibold uppercase tracking-[0.08em]
+           text-white/40 px-5 pt-5 pb-2;
   }
   .qb-iconbar-item {
-    @apply flex items-center gap-2 px-3 h-[24px] text-qb cursor-pointer
-           text-qb-barText border-l-[3px] border-transparent;
+    @apply flex items-center gap-2.5 mx-2.5 px-3 h-[46px] rounded-qb text-qb
+           font-medium cursor-pointer text-qb-barText
+           transition-colors duration-qb;
   }
-  .qb-iconbar-item:hover { @apply bg-qb-barHover text-white; }
+  .qb-iconbar-item:hover {
+    @apply bg-qb-barHover text-white;
+  }
   .qb-iconbar-item-active {
-    @apply bg-qb-barActive text-white border-l-qb-blue font-bold;
+    @apply bg-qb-barActive text-white font-semibold
+           shadow-[0_2px_8px_-2px_rgba(37,99,235,0.6)];
   }
 
-  /* ─────────────────────────────────────────────────────────── Status bar */
+  /* ───────────────────────────────────────────────────── Status bar */
 
   .qb-statusbar {
-    @apply bg-qb-chrome border-t border-qb-border h-[22px] flex items-center
-           text-qb-xs text-qb-inkMuted select-none;
+    @apply bg-white border-t border-qb-border h-[40px] flex items-center
+           text-qb-xs text-qb-inkMuted select-none px-1;
   }
   .qb-statusbar-cell {
-    @apply px-2 h-full flex items-center border-r border-qb-line;
+    @apply px-3 h-full flex items-center gap-1.5;
+  }
+  .qb-statusbar-cell + .qb-statusbar-cell {
+    @apply border-l border-qb-line;
   }
 
-  /* ──────────────────────────────────────────────────────────── Feedback */
+  /* ──────────────────────────────────────────────────────── Feedback */
 
   .qb-banner {
-    @apply flex items-start gap-2 px-2 py-1 text-qb border;
+    @apply flex items-start gap-2.5 px-3.5 py-2.5 text-qb rounded-qb
+           border;
   }
-  .qb-banner-warn { @apply bg-qb-warnBg border-qb-warnBorder text-qb-ink; }
-  .qb-banner-err  { @apply bg-qb-errBg border-qb-errBorder text-qb-red; }
-  .qb-banner-ok   { @apply bg-qb-okBg border-qb-green/40 text-qb-greenDark; }
+  .qb-banner-warn {
+    @apply bg-qb-warnBg border-qb-warnBorder text-qb-amber;
+  }
+  .qb-banner-err {
+    @apply bg-qb-errBg border-qb-errBorder text-qb-red;
+  }
+  .qb-banner-ok {
+    @apply bg-qb-okBg border-qb-green/40 text-qb-greenDark;
+  }
 
-  /* Field-level validation text under an input. */
-  .qb-field-err { @apply text-qb-xs text-qb-red pt-[1px]; }
+  .qb-field-err {
+    @apply text-qb-xs text-qb-red pt-1 font-medium;
+  }
 
-  /* A group box with a caption, like QB's "Terms"/"Tax" panels. */
+  /* Grouped panel with a caption. */
   .qb-fieldset {
-    @apply border border-qb-line bg-qb-chromeAlt px-2 py-1;
+    @apply border border-qb-line bg-white rounded-qb-lg px-4 py-3;
   }
   .qb-fieldset-legend {
-    @apply text-qb-xs font-bold uppercase tracking-wide text-qb-inkMuted;
+    @apply text-qb-xs font-semibold uppercase tracking-[0.06em]
+           text-qb-inkMuted;
   }
 
-  /* Pill for status columns in lists. */
+  /* ───────────────────────────────── Label / value detail card ─────── */
+
+  /*
+   * The paired field card used on document headers: an icon and label in a
+   * tinted left column, the value on white to its right, hairline dividers
+   * between rows. Reads as a form even though nothing here is editable.
+   */
+  .qb-field-card {
+    @apply bg-white border border-qb-line rounded-qb-lg overflow-hidden;
+  }
+  .qb-field-card-row {
+    @apply flex items-stretch border-b border-qb-line last:border-b-0
+           min-h-[50px];
+  }
+  .qb-field-card-label {
+    @apply flex items-center gap-2 px-3 py-2 w-[180px] shrink-0
+           bg-qb-chromeAlt border-r border-qb-line
+           text-qb font-semibold text-qb-ink;
+  }
+  .qb-field-card-label svg {
+    @apply text-qb-inkMuted shrink-0;
+  }
+  .qb-field-card-value {
+    @apply flex items-center gap-2 px-3 py-2 flex-1 min-w-0 text-qb
+           text-qb-ink;
+  }
+
+  /* Card heading: tinted icon tile + title, as on the override register. */
+  .qb-card-heading {
+    @apply flex items-center gap-2.5 text-qb-lg font-semibold text-qb-ink;
+  }
+
+  /* Status pill. */
   .qb-pill {
-    @apply inline-flex items-center h-[14px] px-[5px] text-qb-xs font-bold
-           uppercase tracking-wide border rounded-sm;
+    @apply inline-flex items-center h-[28px] px-3 text-qb-xs font-bold
+           uppercase tracking-[0.04em] border rounded-full;
+  }
+
+  .qb-empty-note {
+    @apply px-4 py-10 text-center text-qb text-qb-inkMuted;
   }
 }
 
-/* ───────────────────────────────────────────────────────────────── Printing */
+/* ───────────────────────────────────────────────────────────── Printing */
 
 @media print {
-  /* Everything that is application chrome disappears; only the document
-     itself reaches the paper. */
-  .qb-no-print { display: none !important; }
-  html, body {
+  .qb-no-print {
+    display: none !important;
+  }
+  html,
+  body {
     overflow: visible !important;
     background: #fff !important;
     font-size: 11pt;
@@ -255,11 +486,19 @@
   .qb-print-sheet {
     box-shadow: none !important;
     border: none !important;
+    border-radius: 0 !important;
     margin: 0 !important;
     width: 100% !important;
     max-width: none !important;
   }
-  @page { size: letter portrait; margin: 0.5in; }
-  thead { display: table-header-group; }
-  tr { page-break-inside: avoid; }
+  @page {
+    size: letter portrait;
+    margin: 0.5in;
+  }
+  thead {
+    display: table-header-group;
+  }
+  tr {
+    page-break-inside: avoid;
+  }
 }

@@ -200,7 +200,7 @@ export function PriceOverrideModal({
           <QbField
             label="Manager"
             htmlFor="ovr-approver"
-            labelWidth={92}
+            labelWidth={138}
             hint="Employee initials, e.g. MG"
           >
             <QbInput
@@ -208,7 +208,7 @@ export function PriceOverrideModal({
               ref={firstRef}
               value={approverCode}
               onChange={(e) => setApproverCode(e.target.value.toUpperCase())}
-              className="max-w-[90px] font-qbMono uppercase"
+              className="max-w-[135px] font-qbMono uppercase"
               maxLength={12}
               autoComplete="off"
               onKeyDown={(e) => e.key === "Enter" && submit()}
@@ -218,7 +218,7 @@ export function PriceOverrideModal({
           <QbField
             label="Override Code"
             htmlFor="ovr-code"
-            labelWidth={92}
+            labelWidth={138}
             hint="Never shown or stored in plain text"
           >
             <QbInput
@@ -226,13 +226,13 @@ export function PriceOverrideModal({
               type="password"
               value={overrideCode}
               onChange={(e) => setOverrideCode(e.target.value)}
-              className="max-w-[160px] font-qbMono"
+              className="max-w-[240px] font-qbMono"
               autoComplete="one-time-code"
               onKeyDown={(e) => e.key === "Enter" && submit()}
             />
           </QbField>
 
-          <QbField label="Reason" htmlFor="ovr-reason" labelWidth={92}>
+          <QbField label="Reason" htmlFor="ovr-reason" labelWidth={138}>
             <QbSelect
               id="ovr-reason"
               value={reason}
@@ -248,7 +248,7 @@ export function PriceOverrideModal({
           </QbField>
 
           {reason === "__other" ? (
-            <QbField label="" labelWidth={92}>
+            <QbField label="" labelWidth={138}>
               <QbInput
                 value={customReason}
                 onChange={(e) => setCustomReason(e.target.value)}

@@ -1,9 +1,9 @@
 import { redirect } from "next/navigation";
 import { getCurrentUser } from "@/lib/auth";
 import { PERM, ROLE_LABELS } from "@/lib/permissions";
-import { QbMenuBar } from "@/components/qb/MenuBar";
-import { QbIconBar, type ShortcutSection } from "@/components/qb/IconBar";
-import { QbStatusBar } from "@/components/qb/StatusBar";
+import { AppShell } from "@/components/qb/AppShell";
+import type { ShortcutSection } from "@/components/qb/IconBar";
+import { initialsFor } from "@/lib/branding";
 import { prisma } from "@/lib/db";
 
 /**
@@ -37,14 +37,14 @@ export default async function DashboardLayout({
 
   const sections: ShortcutSection[] = [
     {
-      title: "Home",
-      items: [{ label: "Home Page", href: "/dashboard", icon: "home" }],
+      title: "Shortcuts",
+      items: [{ label: "Home", href: "/dashboard", icon: "home" }],
     },
     {
       title: "Customers",
       items: [
         ...(can(PERM.SALES_CREATE_INVOICE)
-          ? ([{ label: "Create Invoice", href: "/dashboard/invoices/new", icon: "invoice" }] as const)
+          ? ([{ label: "Create Invoice", href: "/dashboard/invoices/new", icon: "createInvoice" }] as const)
           : []),
         ...(can(PERM.SALES_VIEW)
           ? ([
@@ -59,6 +59,9 @@ export default async function DashboardLayout({
           : []),
         ...(can(PERM.SALES_RECEIVE_PAYMENT)
           ? ([{ label: "Receive Payment", href: "/dashboard/payments/new", icon: "payment" }] as const)
+          : []),
+        ...(can(PERM.BANKING_RECORD_DEPOSIT)
+          ? ([{ label: "Record Deposits", href: "/dashboard/deposits", icon: "deposit" }] as const)
           : []),
       ],
     },
@@ -87,6 +90,29 @@ export default async function DashboardLayout({
           : []),
         ...(can(PERM.PURCHASING_ENTER_BILL)
           ? ([{ label: "Bills", href: "/dashboard/bills", icon: "bill" }] as const)
+          : []),
+        ...(can(PERM.BANKING_VIEW_CHEQUE)
+          ? ([{ label: "Cheques", href: "/dashboard/cheques", icon: "cheque" }] as const)
+          : []),
+        ...(can(PERM.PURCHASING_VIEW)
+          ? ([{ label: "Supplier Credits", href: "/dashboard/vendor-credits", icon: "vendorCredit" }] as const)
+          : []),
+      ],
+    },
+    {
+      title: "Returns & Cores",
+      items: [
+        ...(can(PERM.SALES_VIEW)
+          ? ([{ label: "Credit Memos", href: "/dashboard/credit-memos", icon: "credit" }] as const)
+          : []),
+        ...(can(PERM.SALES_VIEW)
+          ? ([{ label: "Statements", href: "/dashboard/statements", icon: "report" }] as const)
+          : []),
+        ...(can(PERM.CORES_VIEW)
+          ? ([{ label: "Core Deposits", href: "/dashboard/cores", icon: "core" }] as const)
+          : []),
+        ...(can(PERM.WARRANTY_VIEW)
+          ? ([{ label: "Warranty Claims", href: "/dashboard/warranty", icon: "warranty" }] as const)
           : []),
       ],
     },
@@ -125,6 +151,42 @@ export default async function DashboardLayout({
               { label: "A/P Aging", href: "/dashboard/accounting/ap-aging", icon: "report" },
             ] as const)
           : []),
+        ...(can(PERM.BANKING_RECONCILE)
+          ? ([
+              {
+                label: "Reconcile",
+                href: "/dashboard/accounting/reconcile",
+                icon: "reconcile",
+              },
+            ] as const)
+          : []),
+        ...(can(PERM.ACCOUNTING_POST_JOURNAL)
+          ? ([
+              {
+                label: "Journal Entries",
+                href: "/dashboard/accounting/journal",
+                icon: "ledger",
+              },
+            ] as const)
+          : []),
+        ...(can(PERM.ACCOUNTING_VIEW_GL)
+          ? ([
+              {
+                label: "Fixed Assets",
+                href: "/dashboard/accounting/assets",
+                icon: "ledger",
+              },
+            ] as const)
+          : []),
+        ...(can(PERM.ACCOUNTING_CLOSE_PERIOD)
+          ? ([
+              {
+                label: "Close Books",
+                href: "/dashboard/accounting/close-books",
+                icon: "ledger",
+              },
+            ] as const)
+          : []),
       ],
     },
     {
@@ -143,23 +205,18 @@ export default async function DashboardLayout({
     },
   ].filter((section) => section.items.length > 0) as ShortcutSection[];
 
-  const userLabel = user.fullName + " (" + user.employeeCode + ")";
+  const userLabel = user.fullName;
   const roleLabel = ROLE_LABELS[user.roleCode] ?? user.roleName;
 
   return (
-    <div className="h-full w-full flex flex-col bg-qb-chrome">
-      <QbMenuBar />
-
-      <div className="flex-1 min-h-0 flex">
-        <QbIconBar sections={sections} userLabel={userLabel} roleLabel={roleLabel} />
-        <main className="flex-1 min-w-0 min-h-0 overflow-auto p-2">{children}</main>
-      </div>
-
-      <QbStatusBar
-        companyName={company?.legalName ?? "Gill Truck Parts"}
-        userLabel={userLabel}
-        roleLabel={roleLabel}
-      />
-    </div>
+    <AppShell
+      sections={sections}
+      userLabel={userLabel}
+      roleLabel={roleLabel}
+      userInitials={initialsFor(user.fullName, user.employeeCode)}
+      companyName={company?.legalName ?? "Gill Truck Parts"}
+    >
+      {children}
+    </AppShell>
   );
 }

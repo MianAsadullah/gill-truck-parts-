@@ -6,7 +6,8 @@ import { peekDocumentNumber } from "@/lib/sequence";
 import { PurchaseOrderForm } from "@/components/purchasing/PurchaseOrderForm";
 import { QbWindow, QbBanner } from "@/components/qb/Ui";
 
-export const metadata = { title: "Create Purchase Order — Gill Truck Parts" };
+import { IconPO } from "@/components/qb/icons";
+export const metadata = { title: "Create Purchase Order" };
 
 export default async function NewPurchaseOrderPage() {
   const user = await getCurrentUser();
@@ -14,7 +15,7 @@ export default async function NewPurchaseOrderPage() {
 
   if (!user.permissions.includes(PERM.PURCHASING_CREATE_PO)) {
     return (
-      <QbWindow title="Create Purchase Orders">
+      <QbWindow icon={<IconPO />} title="Create Purchase Orders">
         <div className="p-3">
           <QbBanner variant="err" title="Access denied">
             Your role ({user.roleName}) cannot raise purchase orders.

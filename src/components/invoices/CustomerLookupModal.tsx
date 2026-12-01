@@ -116,7 +116,7 @@ export function CustomerLookupModal({
             value={query}
             onChange={(e) => setQuery(e.target.value)}
             placeholder="Company, customer no., phone, or license plate"
-            className="max-w-[340px]"
+            className="max-w-[510px]"
             autoComplete="off"
           />
           <span className="text-qb-xs text-qb-inkMuted ml-auto">
@@ -131,13 +131,13 @@ export function CustomerLookupModal({
             <table className="qb-grid">
               <thead>
                 <tr>
-                  <th style={{ width: 64 }}>No.</th>
+                  <th style={{ width: 103 }}>No.</th>
                   <th>Company</th>
-                  <th style={{ width: 120 }}>Contact</th>
-                  <th style={{ width: 96 }}>Phone</th>
-                  <th style={{ width: 76 }}>Terms</th>
-                  <th style={{ width: 74 }}>Level</th>
-                  <th style={{ width: 78 }} className="text-right">
+                  <th style={{ width: 189 }}>Contact</th>
+                  <th style={{ width: 152 }}>Phone</th>
+                  <th style={{ width: 121 }}>Terms</th>
+                  <th style={{ width: 118 }}>Level</th>
+                  <th style={{ width: 125 }} className="text-right">
                     Balance
                   </th>
                 </tr>

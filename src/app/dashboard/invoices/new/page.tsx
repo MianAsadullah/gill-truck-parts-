@@ -7,7 +7,8 @@ import { num } from "@/lib/money";
 import { InvoiceForm } from "@/components/invoices/InvoiceForm";
 import { QbWindow, QbBanner } from "@/components/qb/Ui";
 
-export const metadata = { title: "Create Invoices — Gill Truck Parts" };
+import { IconDoc } from "@/components/qb/icons";
+export const metadata = { title: "Create Invoices" };
 
 /**
  * /dashboard/invoices/new
@@ -26,7 +27,7 @@ export default async function NewInvoicePage() {
   // sales.create_invoice never reaches the form.
   if (!user.permissions.includes(PERM.SALES_CREATE_INVOICE)) {
     return (
-      <QbWindow title="Create Invoices">
+      <QbWindow icon={<IconDoc />} title="Create Invoices">
         <div className="p-3">
           <QbBanner variant="err" title="Access denied">
             Your role ({user.roleName}) does not include permission to create

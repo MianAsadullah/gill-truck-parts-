@@ -242,33 +242,33 @@ export function ReceiveForm({
         <div className="border border-qb-line bg-white">
           <div className="flex flex-wrap gap-x-6 gap-y-1 px-2 py-2 border-b border-qb-line bg-qb-chromeAlt">
             <div className="space-y-1 min-w-[300px]">
-              <QbField label="Receipt No." labelWidth={100}>
-                <QbInput readOnly value={nextReceiptNo} className="max-w-[120px] font-qbMono" />
+              <QbField label="Receipt No." labelWidth={150}>
+                <QbInput readOnly value={nextReceiptNo} className="max-w-[180px] font-qbMono" />
               </QbField>
               <QbField
                 label="Date Received"
                 htmlFor="receivedDate"
-                labelWidth={100}
+                labelWidth={150}
                 error={errors.receivedDate?.message}
               >
                 <QbInput
                   id="receivedDate"
                   type="date"
                   {...register("receivedDate")}
-                  className="max-w-[130px]"
+                  className="max-w-[195px]"
                 />
               </QbField>
             </div>
             <div className="space-y-1 flex-1 min-w-[280px]">
-              <QbField label="Packing Slip" htmlFor="vendorPackingSlip" labelWidth={96}>
+              <QbField label="Packing Slip" htmlFor="vendorPackingSlip" labelWidth={144}>
                 <QbInput
                   id="vendorPackingSlip"
                   {...register("vendorPackingSlip")}
-                  className="max-w-[200px] font-qbMono"
+                  className="max-w-[300px] font-qbMono"
                   placeholder="vendor slip no."
                 />
               </QbField>
-              <QbField label="Memo" htmlFor="memo" labelWidth={96}>
+              <QbField label="Memo" htmlFor="memo" labelWidth={144}>
                 <QbInput id="memo" {...register("memo")} maxLength={500} />
               </QbField>
             </div>
@@ -278,16 +278,16 @@ export function ReceiveForm({
             <table className="qb-grid min-w-[1060px]">
               <thead>
                 <tr>
-                  <th style={{ width: 26 }}>#</th>
-                  <th style={{ width: 120 }}>Item</th>
+                  <th style={{ width: 49 }}>#</th>
+                  <th style={{ width: 189 }}>Item</th>
                   <th>Description</th>
-                  <th style={{ width: 52 }} className="text-right">Ord</th>
-                  <th style={{ width: 52 }} className="text-right">Rcvd</th>
-                  <th style={{ width: 58 }} className="text-right">Outstd</th>
-                  <th style={{ width: 66 }} className="text-right">Receive</th>
-                  <th style={{ width: 78 }} className="text-right">Unit Cost</th>
-                  <th style={{ width: 84 }} className="text-right">Amount</th>
-                  <th style={{ width: 210 }}>Avg Cost After</th>
+                  <th style={{ width: 84 }} className="text-right">Ord</th>
+                  <th style={{ width: 84 }} className="text-right">Rcvd</th>
+                  <th style={{ width: 94 }} className="text-right">Outstd</th>
+                  <th style={{ width: 106 }} className="text-right">Receive</th>
+                  <th style={{ width: 125 }} className="text-right">Unit Cost</th>
+                  <th style={{ width: 133 }} className="text-right">Amount</th>
+                  <th style={{ width: 327 }}>Avg Cost After</th>
                 </tr>
               </thead>
               <tbody>
@@ -374,7 +374,7 @@ export function ReceiveForm({
               </span>
             </label>
 
-            <table className="qb-grid w-[280px] shrink-0">
+            <table className="qb-grid w-[420px] shrink-0">
               <tbody>
                 <tr>
                   <td>Lines receiving</td>
@@ -384,9 +384,9 @@ export function ReceiveForm({
                   <td>Inventory value</td>
                   <td className="qb-grid-num">{formatMoney(calc.inventoryValue)}</td>
                 </tr>
-                <tr className="bg-qb-gridSelect">
-                  <td className="font-bold">Receipt total</td>
-                  <td className="qb-grid-num font-bold">{formatMoney(calc.totalValue)}</td>
+                <tr className="qb-total-row">
+                  <td>Receipt total</td>
+                  <td className="qb-grid-num">{formatMoney(calc.totalValue)}</td>
                 </tr>
                 <tr>
                   <td colSpan={2} className="text-qb-xs text-qb-inkMuted whitespace-normal">

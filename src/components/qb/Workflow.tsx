@@ -21,6 +21,13 @@ const TILE_ICONS: Record<string, React.ReactNode> = {
   receive: <path d="M12 2 3 6.5v11L12 22l9-4.5v-11zm0 2.6 5.5 2.4L12 9.4 6.5 7zM5 9l6 2.7v7.6L5 16.6zm14 0v7.6l-6 2.7v-7.6z" />,
   bill: <path d="M3 3h18v18H3zm3 3v2h12V6zm0 5v2h12v-2zm0 5v2h8v-2z" />,
   checks: <path d="M2 5h20v8H2zm3 10h14v2H5zm2 3h10v2H7z" />,
+  cheque: (
+    <>
+      <rect x="2" y="5" width="20" height="14" rx="2" />
+      <path d="M6 10h6M6 14h3" />
+      <path d="M14 15c1-1.6 2-1.6 3 0s2 1.6 3 0" />
+    </>
+  ),
   item: <path d="M12 2 2 7v10l10 5 10-5V7zm0 2.4 6.3 3.1L12 10.6 5.7 7.5zM4 9.2l7 3.4v6.9l-7-3.5zm16 0v6.8l-7 3.5v-6.9z" />,
   adjust: <path d="M4 4h16v2H4zm2 5h12v2H6zm-2 5h16v2H4zm4 5h8v2H8z" />,
   report: <path d="M3 20h4V9H3zm7 0h4V3h-4zm7 0h4v-8h-4z" />,
@@ -82,8 +89,9 @@ export function QbWorkflowTile({
   );
 
   const base =
-    "w-[86px] h-[74px] shrink-0 flex flex-col items-center justify-center gap-1 " +
-    "px-1 text-qb bg-white border border-qb-line rounded-qb";
+    "w-[96px] h-[86px] shrink-0 flex flex-col items-center justify-center gap-2 " +
+    "px-2 text-qb font-medium bg-white border border-qb-line rounded-qb-lg " +
+    "transition-all duration-qb";
 
   if (disabled) {
     return (
@@ -102,8 +110,8 @@ export function QbWorkflowTile({
       href={href}
       className={cn(
         base,
-        "text-qb-ink hover:bg-qb-menuHover hover:border-qb-field",
-        "focus-visible:border-qb-blue focus-visible:ring-1 focus-visible:ring-qb-blue",
+        "text-qb-ink hover:border-qb-blue/50 hover:shadow-qb-window",
+        "hover:-translate-y-0.5 focus-visible:border-qb-blue focus-visible:shadow-qb-focus",
       )}
     >
       {body}
@@ -139,14 +147,14 @@ export function QbWorkflowPanel({
   return (
     <section
       className={cn(
-        "border border-qb-border bg-qb-chromeAlt rounded-qb min-w-0",
+        "border border-qb-border bg-white rounded-qb-lg min-w-0 shadow-qb-btn",
         className,
       )}
     >
       <h2
-        className="bg-qb-grid-header border-b border-qb-line px-2 h-[20px]
-                   flex items-center text-qb font-bold uppercase tracking-wide
-                   text-qb-inkMuted"
+        className="bg-qb-chromeAlt border-b border-qb-line px-3 h-[34px]
+                   flex items-center text-qb-xs font-semibold uppercase
+                   tracking-[0.06em] text-qb-inkMuted rounded-t-qb-lg"
       >
         {title}
       </h2>

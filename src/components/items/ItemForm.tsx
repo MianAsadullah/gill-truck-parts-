@@ -181,16 +181,16 @@ export function ItemForm({
 
       <div className="p-2 grid grid-cols-1 lg:grid-cols-2 gap-2 items-start">
         <QbFieldset legend="Identification" className="space-y-1">
-          <QbField label="Item / SKU" htmlFor="sku" labelWidth={92} required error={errors.sku?.message}>
+          <QbField label="Item / SKU" htmlFor="sku" labelWidth={138} required error={errors.sku?.message}>
             <QbInput
               id="sku"
               {...register("sku")}
-              className="max-w-[200px] font-qbMono uppercase"
+              className="max-w-[300px] font-qbMono uppercase"
               invalid={!!errors.sku}
             />
           </QbField>
-          <QbField label="Type" htmlFor="type" labelWidth={92} required>
-            <QbSelect id="type" {...register("type")} className="max-w-[200px]">
+          <QbField label="Type" htmlFor="type" labelWidth={138} required>
+            <QbSelect id="type" {...register("type")} className="max-w-[300px]">
               <option value="INVENTORY">Inventory Part</option>
               <option value="NON_INVENTORY">Non-Inventory Part</option>
               <option value="SERVICE">Service / Labor</option>
@@ -200,17 +200,17 @@ export function ItemForm({
           <QbField
             label="Description"
             htmlFor="description"
-            labelWidth={92}
+            labelWidth={138}
             required
             error={errors.description?.message}
           >
             <QbInput id="description" {...register("description")} maxLength={300} />
           </QbField>
-          <QbField label="Long Text" htmlFor="longDescription" labelWidth={92}>
+          <QbField label="Long Text" htmlFor="longDescription" labelWidth={138}>
             <QbInput id="longDescription" {...register("longDescription")} maxLength={1000} />
           </QbField>
-          <QbField label="Category" htmlFor="categoryId" labelWidth={92}>
-            <QbSelect id="categoryId" {...register("categoryId")} className="max-w-[220px]">
+          <QbField label="Category" htmlFor="categoryId" labelWidth={138}>
+            <QbSelect id="categoryId" {...register("categoryId")} className="max-w-[330px]">
               <option value="">-- none --</option>
               {categories.map((c) => (
                 <option key={c.id} value={c.id}>
@@ -219,8 +219,8 @@ export function ItemForm({
               ))}
             </QbSelect>
           </QbField>
-          <QbField label="Brand" htmlFor="brandId" labelWidth={92}>
-            <QbSelect id="brandId" {...register("brandId")} className="max-w-[220px]">
+          <QbField label="Brand" htmlFor="brandId" labelWidth={138}>
+            <QbSelect id="brandId" {...register("brandId")} className="max-w-[330px]">
               <option value="">-- none --</option>
               {brands.map((b) => (
                 <option key={b.id} value={b.id}>
@@ -229,14 +229,14 @@ export function ItemForm({
               ))}
             </QbSelect>
           </QbField>
-          <QbField label="U/M" htmlFor="unitOfMeasure" labelWidth={92}>
-            <QbInput id="unitOfMeasure" {...register("unitOfMeasure")} className="max-w-[80px] uppercase" />
+          <QbField label="U/M" htmlFor="unitOfMeasure" labelWidth={138}>
+            <QbInput id="unitOfMeasure" {...register("unitOfMeasure")} className="max-w-[120px] uppercase" />
           </QbField>
-          <QbField label="Barcode" htmlFor="barcode" labelWidth={92}>
-            <QbInput id="barcode" {...register("barcode")} className="max-w-[200px] font-qbMono" />
+          <QbField label="Barcode" htmlFor="barcode" labelWidth={138}>
+            <QbInput id="barcode" {...register("barcode")} className="max-w-[300px] font-qbMono" />
           </QbField>
-          <QbField label="Bin" htmlFor="binLocation" labelWidth={92}>
-            <QbInput id="binLocation" {...register("binLocation")} className="max-w-[110px]" />
+          <QbField label="Bin" htmlFor="binLocation" labelWidth={138}>
+            <QbInput id="binLocation" {...register("binLocation")} className="max-w-[165px]" />
           </QbField>
           <label className="flex items-center gap-2 text-qb pl-[100px]">
             <QbCheckbox {...register("isActive")} /> Active
@@ -251,7 +251,7 @@ export function ItemForm({
             <QbField
               label="List Price"
               htmlFor="standardPrice"
-              labelWidth={92}
+              labelWidth={138}
               error={errors.standardPrice?.message}
             >
               <QbInput
@@ -260,13 +260,13 @@ export function ItemForm({
                 step="0.01"
                 numeric
                 {...register("standardPrice", { setValueAs: asNumber })}
-                className="max-w-[120px]"
+                className="max-w-[180px]"
               />
             </QbField>
             <QbField
               label="Minimum"
               htmlFor="minimumPrice"
-              labelWidth={92}
+              labelWidth={138}
               error={errors.minimumPrice?.message}
               hint="The floor. Selling below this needs a manager override."
             >
@@ -277,22 +277,22 @@ export function ItemForm({
                 numeric
                 invalid={floorAboveList}
                 {...register("minimumPrice", { setValueAs: asNumber })}
-                className="max-w-[120px]"
+                className="max-w-[180px]"
               />
             </QbField>
-            <QbField label="Core Charge" htmlFor="coreCharge" labelWidth={92}>
+            <QbField label="Core Charge" htmlFor="coreCharge" labelWidth={138}>
               <QbInput
                 id="coreCharge"
                 type="number"
                 step="0.01"
                 numeric
                 {...register("coreCharge", { setValueAs: asNumber })}
-                className="max-w-[120px]"
+                className="max-w-[180px]"
               />
             </QbField>
 
             {canViewCost && currentAverageCost !== null ? (
-              <table className="qb-grid mt-1">
+              <table className="qb-grid qb-grid-sub mt-1">
                 <tbody>
                   <tr>
                     <td className="w-[150px]">Average cost</td>
@@ -323,7 +323,7 @@ export function ItemForm({
               <QbField
                 label="Standard Cost"
                 htmlFor="standardCost"
-                labelWidth={100}
+                labelWidth={150}
                 hint="Budgeted cost. Average cost is derived from receipts and is not editable."
               >
                 <QbInput
@@ -332,14 +332,14 @@ export function ItemForm({
                   step="0.0001"
                   numeric
                   {...register("standardCost", { setValueAs: asNumber })}
-                  className="max-w-[120px]"
+                  className="max-w-[180px]"
                 />
               </QbField>
-              <QbField label="Preferred Vendor" htmlFor="preferredVendorId" labelWidth={100}>
+              <QbField label="Preferred Vendor" htmlFor="preferredVendorId" labelWidth={150}>
                 <QbSelect
                   id="preferredVendorId"
                   {...register("preferredVendorId")}
-                  className="max-w-[220px]"
+                  className="max-w-[330px]"
                 >
                   <option value="">-- none --</option>
                   {vendors.map((v) => (
@@ -360,24 +360,24 @@ export function ItemForm({
                   (changed by receiving and by quantity adjustments, not here)
                 </span>
               </div>
-              <QbField label="Reorder Point" htmlFor="reorderPoint" labelWidth={110}>
+              <QbField label="Reorder Point" htmlFor="reorderPoint" labelWidth={165}>
                 <QbInput
                   id="reorderPoint"
                   type="number"
                   step="1"
                   numeric
                   {...register("reorderPoint", { setValueAs: asNumber })}
-                  className="max-w-[90px]"
+                  className="max-w-[135px]"
                 />
               </QbField>
-              <QbField label="Reorder Qty" htmlFor="reorderQuantity" labelWidth={110}>
+              <QbField label="Reorder Qty" htmlFor="reorderQuantity" labelWidth={165}>
                 <QbInput
                   id="reorderQuantity"
                   type="number"
                   step="1"
                   numeric
                   {...register("reorderQuantity", { setValueAs: asNumber })}
-                  className="max-w-[90px]"
+                  className="max-w-[135px]"
                 />
               </QbField>
             </QbFieldset>
@@ -390,13 +390,13 @@ export function ItemForm({
               These are what counter staff actually type. Punctuation and case are ignored
               on lookup, so &ldquo;RE-50749&rdquo; and &ldquo;re50749&rdquo; both find this part.
             </div>
-            <table className="qb-grid bg-white">
+            <table className="qb-grid qb-grid-sub bg-white">
               <thead>
                 <tr>
-                  <th style={{ width: 130 }}>Type</th>
-                  <th style={{ width: 200 }}>Number</th>
+                  <th style={{ width: 205 }}>Type</th>
+                  <th style={{ width: 312 }}>Number</th>
                   <th>Manufacturer</th>
-                  <th style={{ width: 40 }}>&nbsp;</th>
+                  <th style={{ width: 65 }}>&nbsp;</th>
                 </tr>
               </thead>
               <tbody>

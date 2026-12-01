@@ -5,9 +5,10 @@ import { PERM } from "@/lib/permissions";
 import { prisma } from "@/lib/db";
 import { formatMoney, num, sumMoney } from "@/lib/money";
 import { QbWindow, QbBanner, QbEmpty, QbButton, QbPill } from "@/components/qb/Ui";
+import { IconBill } from "@/components/qb/icons";
 import { PayBillsForm, type PayableBill } from "@/components/purchasing/PayBillsForm";
 
-export const metadata = { title: "Bills — Gill Truck Parts" };
+export const metadata = { title: "Bills" };
 
 function isoDate(d: Date | null): string | null {
   if (!d) return null;
@@ -37,7 +38,7 @@ export default async function BillsPage({
 
   if (!user.permissions.includes(PERM.PURCHASING_VIEW)) {
     return (
-      <QbWindow title="Bills">
+      <QbWindow icon={<IconBill />} title="Bills">
         <div className="p-3">
           <QbBanner variant="err" title="Access denied">
             Your role ({user.roleName}) cannot view payables.
@@ -97,14 +98,14 @@ export default async function BillsPage({
   const outstanding = sumMoney(bills.map((b) => b.balanceDue));
 
   return (
-    <QbWindow
+    <QbWindow icon={<IconBill />}
       title="Bills"
       subtitle={"— " + bills.length + " shown"}
       toolbar={
         <>
           {canPay ? (
             <Link href="/dashboard/bills?filter=unpaid">
-              <QbButton size="sm">Pay Bills</QbButton>
+              <QbButton variant="onTitle" size="sm">Pay Bills</QbButton>
             </Link>
           ) : null}
           {canEnter ? (
@@ -131,14 +132,14 @@ export default async function BillsPage({
         <table className="qb-grid">
           <thead>
             <tr>
-              <th style={{ width: 100 }}>Invoice No.</th>
+              <th style={{ width: 159 }}>Invoice No.</th>
               <th>Vendor</th>
-              <th style={{ width: 80 }}>Bill Date</th>
-              <th style={{ width: 80 }}>Due</th>
-              <th style={{ width: 120 }}>Source</th>
-              <th style={{ width: 110 }}>Status</th>
-              <th style={{ width: 92 }} className="text-right">Amount</th>
-              <th style={{ width: 92 }} className="text-right">Balance</th>
+              <th style={{ width: 128 }}>Bill Date</th>
+              <th style={{ width: 128 }}>Due</th>
+              <th style={{ width: 189 }}>Source</th>
+              <th style={{ width: 174 }}>Status</th>
+              <th style={{ width: 145 }} className="text-right">Amount</th>
+              <th style={{ width: 145 }} className="text-right">Balance</th>
             </tr>
           </thead>
           <tbody>

@@ -8,7 +8,8 @@ import { num } from "@/lib/money";
 import { ReceiveForm, type ReceivePoLine } from "@/components/purchasing/ReceiveForm";
 import { QbWindow, QbBanner, QbButton } from "@/components/qb/Ui";
 
-export const metadata = { title: "Receive Inventory — Gill Truck Parts" };
+import { IconReceive } from "@/components/qb/icons";
+export const metadata = { title: "Receive Inventory" };
 
 export default async function ReceivePage({
   params,
@@ -20,7 +21,7 @@ export default async function ReceivePage({
 
   if (!user.permissions.includes(PERM.PURCHASING_RECEIVE)) {
     return (
-      <QbWindow title="Receive Inventory">
+      <QbWindow icon={<IconReceive />} title="Receive Inventory">
         <div className="p-3">
           <QbBanner variant="err" title="Access denied">
             Your role ({user.roleName}) cannot receive inventory.
@@ -59,11 +60,11 @@ export default async function ReceivePage({
   const receivable = po.status === "OPEN" || po.status === "PARTIALLY_RECEIVED";
   if (!receivable) {
     return (
-      <QbWindow
+      <QbWindow icon={<IconReceive />}
         title={"Receive Inventory — " + po.poNumber}
         toolbar={
           <Link href={"/dashboard/purchase-orders/" + po.id}>
-            <QbButton size="sm">Back to PO</QbButton>
+            <QbButton variant="onTitle" size="sm">Back to PO</QbButton>
           </Link>
         }
       >
@@ -97,7 +98,7 @@ export default async function ReceivePage({
 
   if (lines.length === 0) {
     return (
-      <QbWindow title={"Receive Inventory — " + po.poNumber}>
+      <QbWindow icon={<IconReceive />} title={"Receive Inventory — " + po.poNumber}>
         <div className="p-3">
           <QbBanner variant="warn" title="Nothing outstanding">
             Every line on this purchase order has been received in full.

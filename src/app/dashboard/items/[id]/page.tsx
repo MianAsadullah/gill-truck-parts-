@@ -6,6 +6,7 @@ import { num } from "@/lib/money";
 import { ItemForm } from "@/components/items/ItemForm";
 import { QbWindow, QbBanner } from "@/components/qb/Ui";
 
+import { IconBox } from "@/components/qb/icons";
 export default async function EditItemPage({
   params,
 }: {
@@ -16,7 +17,7 @@ export default async function EditItemPage({
 
   if (!user.permissions.includes(PERM.INVENTORY_EDIT)) {
     return (
-      <QbWindow title="Item">
+      <QbWindow icon={<IconBox />} title="Item">
         <div className="p-3">
           <QbBanner variant="err" title="Access denied">
             Your role ({user.roleName}) cannot edit items.

@@ -102,6 +102,15 @@ export const invoiceLineSchema = z
 
     isTaxable: z.boolean(),
 
+    /**
+     * The core-deposit line that rides along with a rebuildable part.
+     * Carried as an explicit flag so posting creates a CoreDeposit from it;
+     * inferring one from the description is how a customer ends up owing a
+     * core on a set of wiper blades.
+     */
+    isCoreCharge: z.boolean().default(false),
+    coreForProductId: z.string().nullable().default(null),
+
     /** Present only when this line is priced below the part's minimum. */
     override: priceOverrideRequestSchema.nullable(),
   })
@@ -130,6 +139,24 @@ export const invoiceLineSchema = z
         path: ["itemType"],
         message: "Manual lines must be Service, Non-Inventory or Other Charge.",
       });
+    }
+    // A core deposit is a charge, not a part, and it has to say which part
+    // it is held against or the return can never be matched to it.
+    if (line.isCoreCharge) {
+      if (line.itemType !== "OTHER_CHARGE") {
+        ctx.addIssue({
+          code: z.ZodIssueCode.custom,
+          path: ["itemType"],
+          message: "A core deposit line is an Other Charge.",
+        });
+      }
+      if (!line.coreForProductId) {
+        ctx.addIssue({
+          code: z.ZodIssueCode.custom,
+          path: ["coreForProductId"],
+          message: "A core deposit must name the part it is held against.",
+        });
+      }
     }
   });
 
@@ -210,6 +237,12 @@ export type ActionResult<T = unknown> =
       error: string;
       /** Dotted field paths, e.g. "lines.2.rate", for RHF setError. */
       fieldErrors?: Record<string, string>;
+      /**
+       * Set when a cheque looked like a payment already made. The caller
+       * may retry with `duplicateAcknowledged`, so this is a question
+       * rather than a refusal.
+       */
+      duplicateWarning?: string;
       /** Set when the failure was a below-minimum price. */
       pricingViolation?: {
         lineNo: number;

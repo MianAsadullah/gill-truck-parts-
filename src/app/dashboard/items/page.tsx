@@ -6,9 +6,10 @@ import { PERM } from "@/lib/permissions";
 import { prisma } from "@/lib/db";
 import { formatMoney, formatPercent, formatQty, marginPct, num, sumMoney } from "@/lib/money";
 import { QbWindow, QbBanner, QbEmpty, QbButton, QbInput } from "@/components/qb/Ui";
+import { IconBox } from "@/components/qb/icons";
 import { cn } from "@/lib/cn";
 
-export const metadata = { title: "Item List — Gill Truck Parts" };
+export const metadata = { title: "Item List" };
 
 const FILTERS = [
   { key: "all", label: "All" },
@@ -36,7 +37,7 @@ export default async function ItemListPage({
 
   if (!user.permissions.includes(PERM.INVENTORY_VIEW)) {
     return (
-      <QbWindow title="Item List">
+      <QbWindow icon={<IconBox />} title="Item List">
         <div className="p-3">
           <QbBanner variant="err" title="Access denied">
             Your role ({user.roleName}) cannot view inventory.
@@ -135,14 +136,14 @@ export default async function ItemListPage({
     : null;
 
   return (
-    <QbWindow
+    <QbWindow icon={<IconBox />}
       title="Item List"
       subtitle={"— " + rows.length + " items"}
       toolbar={
         <>
           {canAdjust ? (
             <Link href="/dashboard/items/adjust">
-              <QbButton size="sm">Adjust Quantity</QbButton>
+              <QbButton variant="onTitle" size="sm">Adjust Quantity</QbButton>
             </Link>
           ) : null}
           {canEdit ? (
@@ -179,7 +180,7 @@ export default async function ItemListPage({
         <QbInput
           name="q"
           defaultValue={q}
-          className="max-w-[260px]"
+          className="max-w-[390px]"
           placeholder="SKU, description, OEM number, barcode, bin"
           aria-label="Search items"
         />
@@ -196,23 +197,23 @@ export default async function ItemListPage({
       {rows.length === 0 ? (
         <QbEmpty>No items match this view.</QbEmpty>
       ) : (
-        <table className="qb-grid">
+        <table className="qb-grid min-w-[1730px]">
           <thead>
             <tr>
-              <th style={{ width: 116 }}>Item</th>
+              <th style={{ width: 183 }}>Item</th>
               <th>Description</th>
-              <th style={{ width: 110 }}>Category</th>
-              <th style={{ width: 46 }}>Bin</th>
-              <th style={{ width: 54 }} className="text-right">On Hand</th>
-              <th style={{ width: 54 }} className="text-right">On PO</th>
-              <th style={{ width: 54 }} className="text-right">Reorder</th>
-              <th style={{ width: 72 }} className="text-right">Price</th>
-              <th style={{ width: 68 }} className="text-right">Min</th>
+              <th style={{ width: 174 }}>Category</th>
+              <th style={{ width: 74 }}>Bin</th>
+              <th style={{ width: 87 }} className="text-right">On Hand</th>
+              <th style={{ width: 87 }} className="text-right">On PO</th>
+              <th style={{ width: 87 }} className="text-right">Reorder</th>
+              <th style={{ width: 115 }} className="text-right">Price</th>
+              <th style={{ width: 108 }} className="text-right">Min</th>
               {canViewCost ? (
                 <>
-                  <th style={{ width: 68 }} className="text-right">Avg Cost</th>
-                  <th style={{ width: 52 }} className="text-right">GP%</th>
-                  <th style={{ width: 84 }} className="text-right">Value</th>
+                  <th style={{ width: 108 }} className="text-right">Avg Cost</th>
+                  <th style={{ width: 84 }} className="text-right">GP%</th>
+                  <th style={{ width: 133 }} className="text-right">Value</th>
                 </>
               ) : null}
             </tr>

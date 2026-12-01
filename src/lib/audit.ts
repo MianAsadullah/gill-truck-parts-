@@ -8,10 +8,16 @@ import type { Tx } from "@/lib/db";
 /**
  * Audit trail (AUD).
  *
- * The audit_logs table is append-only: a Postgres trigger installed by
- * migration `rls_and_audit_guards` raises an exception on UPDATE or DELETE,
- * so neither this application nor a compromised DB role can rewrite history.
- * There is intentionally no updateAuditLog / deleteAuditLog export.
+ * The audit_logs table is append-only BY CONVENTION, enforced by this
+ * module being the only writer: there is intentionally no updateAuditLog or
+ * deleteAuditLog export, and nothing else in the codebase writes to the
+ * table.
+ *
+ * It is NOT enforced by the database. There is no trigger refusing UPDATE or
+ * DELETE, so a DB role that can reach Postgres directly can rewrite history,
+ * and the log cannot be offered as tamper-proof evidence on that basis. The
+ * trigger is a few lines of SQL and belongs in a migration; see
+ * "Database-level enforcement" in README.md.
  */
 
 export interface AuditInput {

@@ -4,9 +4,20 @@ import { PERM, PERMISSION_CATALOG, ROLE_LABELS, type RoleCodeName } from "@/lib/
 import { prisma } from "@/lib/db";
 import { formatPercent, num } from "@/lib/money";
 import { QbWindow, QbBanner, QbFieldset } from "@/components/qb/Ui";
+import { ChequeTemplateSettings } from "@/components/banking/ChequeTemplateSettings";
+import { CompanySettingsForm } from "@/components/admin/CompanySettingsForm";
+import { UsersPanel } from "@/components/admin/UsersPanel";
+import { TermsAndTaxPanel } from "@/components/admin/TermsAndTaxPanel";
+import { ROLE_PERMISSIONS } from "@/lib/permissions";
+
+/** Roles that can actually use an override code, so the form can say so. */
+const ROLES_THAT_APPROVE = (
+  Object.keys(ROLE_PERMISSIONS) as (keyof typeof ROLE_PERMISSIONS)[]
+).filter((r) => ROLE_PERMISSIONS[r].includes(PERM.PRICING_APPROVE_OVERRIDE));
+import { IconSettings } from "@/components/qb/icons";
 import { cn } from "@/lib/cn";
 
-export const metadata = { title: "Preferences — Gill Truck Parts" };
+export const metadata = { title: "Preferences" };
 
 /**
  * Preferences (SEC).
@@ -20,9 +31,29 @@ export default async function SettingsPage() {
   const user = await getCurrentUser();
   if (!user) redirect("/login");
 
-  if (!user.permissions.includes(PERM.ADMIN_SETTINGS)) {
+  // Two doors into this page. Company details, users and the permission
+  // matrix need admin.settings; cheque stock needs only
+  // banking.manage_templates, because calibrating a printer is not an
+  // administrative act. Each section is gated on its own permission below,
+  // so an accountant sees the alignment controls and nothing else.
+  const canAdmin = user.permissions.includes(PERM.ADMIN_SETTINGS);
+  const canManageStock = user.permissions.includes(PERM.BANKING_MANAGE_TEMPLATES);
+  const canManageUsers = user.permissions.includes(PERM.ADMIN_MANAGE_USERS);
+
+  // Where a jurisdiction's tax is booked. Restricted to sales-tax
+  // liabilities: a component pointed at an income account would quietly
+  // turn tax collected into revenue.
+  const taxLiabilityAccounts = canAdmin
+    ? await prisma.account.findMany({
+        where: { isActive: true, subType: "SALES_TAX_PAYABLE" },
+        orderBy: { number: "asc" },
+        select: { id: true, number: true, name: true },
+      })
+    : [];
+
+  if (!canAdmin && !canManageStock) {
     return (
-      <QbWindow title="Preferences">
+      <QbWindow icon={<IconSettings />} title="Preferences">
         <div className="p-3">
           <QbBanner variant="err" title="Access denied">
             Your role ({user.roleName}) cannot view company preferences.
@@ -32,7 +63,14 @@ export default async function SettingsPage() {
     );
   }
 
-  const [company, roles, users, terms, taxCodes] = await Promise.all([
+  const chequeTemplates = canManageStock
+    ? await prisma.chequeTemplate.findMany({
+        orderBy: [{ isDefault: "desc" }, { name: "asc" }],
+      })
+    : [];
+
+  const [company, roles, users, terms, taxCodes] = canAdmin
+    ? await Promise.all([
     prisma.companySettings.findUnique({ where: { id: "default" } }),
     prisma.role.findMany({
       orderBy: { code: "asc" },
@@ -45,9 +83,24 @@ export default async function SettingsPage() {
       orderBy: { employeeCode: "asc" },
       include: { role: { select: { code: true, name: true } } },
     }),
-    prisma.terms.findMany({ orderBy: { netDays: "asc" } }),
-    prisma.taxCode.findMany({ orderBy: { code: "asc" } }),
-  ]);
+    // The usage counts matter: nobody should retire a terms option or a
+    // tax code under the impression that nothing points at it.
+    prisma.terms.findMany({
+      orderBy: { netDays: "asc" },
+      include: { _count: { select: { invoices: true, bills: true } } },
+    }),
+    prisma.taxCode.findMany({
+      orderBy: { code: "asc" },
+      include: {
+        _count: { select: { invoices: true } },
+        components: {
+          orderBy: { sortOrder: "asc" },
+          include: { account: { select: { number: true, name: true } } },
+        },
+      },
+    }),
+      ])
+    : ([null, [], [], [], []] as const);
 
   // The permissions worth calling out on their own line, because they are
   // the ones that decide whether money and cost are visible.
@@ -61,88 +114,69 @@ export default async function SettingsPage() {
   ];
 
   return (
-    <QbWindow title="Preferences" subtitle="— read-only" bodyClassName="bg-qb-chrome">
+    <QbWindow icon={<IconSettings />} title="Preferences" subtitle={canAdmin && !canManageStock ? "— read-only" : undefined} bodyClassName="bg-qb-chrome">
       <div className="p-2 space-y-2">
-        <QbBanner variant="warn">
-          This screen is read-only in this build. Company details, users, terms and tax codes
-          are editable through the database or the seed.
-        </QbBanner>
+        {canAdmin ? (
+          <QbBanner variant="warn">
+            Changes here take effect on new documents. Anything already
+            issued keeps what it was issued with — an invoice snapshots its
+            own tax rate, and a printed cheque its own company details.
+          </QbBanner>
+        ) : null}
 
-        <div className="grid grid-cols-1 lg:grid-cols-2 gap-2 items-start">
+        {canAdmin ? (
+        <>
+        {/*
+          Full width, not side by side. The users table needs real room for
+          a name column — squeezed into half a screen it collapsed to 50px
+          and every name was clipped.
+        */}
+        <div className="space-y-2">
           <QbFieldset legend="Company">
-            <table className="qb-grid bg-white">
-              <tbody>
-                <tr>
-                  <td className="w-[160px] font-bold">Legal name</td>
-                  <td>{company?.legalName ?? "Gill Truck Parts"}</td>
-                </tr>
-                <tr>
-                  <td className="font-bold">Address</td>
-                  <td>
-                    {company?.address1 ?? ""}
-                    {company?.city ? ", " + company.city : ""} {company?.state ?? ""}{" "}
-                    {company?.postalCode ?? ""}
-                  </td>
-                </tr>
-                <tr>
-                  <td className="font-bold">Phone</td>
-                  <td className="font-qbMono">{company?.phone ?? ""}</td>
-                </tr>
-                <tr>
-                  <td className="font-bold">Tax ID</td>
-                  <td className="font-qbMono">{company?.taxId ?? ""}</td>
-                </tr>
-                <tr className={cn(company?.allowPriceOverride === false && "bg-qb-warnBg")}>
-                  <td className="font-bold">Price overrides</td>
-                  <td>
-                    {company?.allowPriceOverride === false ? (
-                      <strong className="text-qb-red">
-                        DISABLED company-wide — no below-minimum sale is possible
-                      </strong>
-                    ) : (
-                      "Allowed with a manager override code"
-                    )}
-                  </td>
-                </tr>
-                <tr>
-                  <td className="font-bold">Fiscal year starts</td>
-                  <td>Month {company?.fiscalYearStartMonth ?? 1}</td>
-                </tr>
-              </tbody>
-            </table>
+            <CompanySettingsForm
+              initial={{
+                legalName: company?.legalName ?? "Gill Truck Parts",
+                address1: company?.address1 ?? null,
+                city: company?.city ?? null,
+                state: company?.state ?? null,
+                postalCode: company?.postalCode ?? null,
+                phone: company?.phone ?? null,
+                email: company?.email ?? null,
+                taxId: company?.taxId ?? null,
+                fiscalYearStartMonth: company?.fiscalYearStartMonth ?? 1,
+                allowPriceOverride: company?.allowPriceOverride ?? true,
+                defaultTaxCodeId: company?.defaultTaxCodeId ?? null,
+              }}
+              taxCodes={taxCodes.map((t) => ({
+                id: t.id, code: t.code, name: t.name, rate: num(t.rate),
+              }))}
+            />
           </QbFieldset>
 
           <QbFieldset legend="Users">
-            <table className="qb-grid bg-white">
-              <thead>
-                <tr>
-                  <th style={{ width: 60 }}>Code</th>
-                  <th>Name</th>
-                  <th style={{ width: 130 }}>Role</th>
-                  <th style={{ width: 56 }} className="text-center">Override</th>
-                  <th style={{ width: 50 }} className="text-center">Active</th>
-                </tr>
-              </thead>
-              <tbody>
-                {users.map((u) => (
-                  <tr key={u.id} className={cn(!u.isActive && "text-qb-inkDisabled")}>
-                    <td className="font-qbMono">{u.employeeCode}</td>
-                    <td className="truncate">{u.fullName}</td>
-                    <td className="text-qb-xs">{u.role.name}</td>
-                    <td className="text-center text-qb-xs">
-                      {u.overrideCodeHash ? (
-                        <span className="text-qb-greenDark" title="Has an override code set">
-                          set
-                        </span>
-                      ) : (
-                        <span className="text-qb-inkDisabled">—</span>
-                      )}
-                    </td>
-                    <td className="text-center text-qb-xs">{u.isActive ? "yes" : "no"}</td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
+            {canManageUsers ? (
+              <UsersPanel
+                users={users.map((u) => ({
+                  id: u.id,
+                  employeeCode: u.employeeCode,
+                  email: u.email,
+                  fullName: u.fullName,
+                  roleCode: u.role.code,
+                  roleName: u.role.name,
+                  isActive: u.isActive,
+                  hasOverrideCode: u.overrideCodeHash !== null,
+                  lastLoginAt: u.lastLoginAt ? u.lastLoginAt.toISOString() : null,
+                  isSelf: u.id === user.id,
+                }))}
+                rolesThatApprove={ROLES_THAT_APPROVE}
+              />
+            ) : (
+              <div className="p-3">
+                <QbBanner variant="warn" title="Read-only">
+                  Managing users needs the Manage users permission.
+                </QbBanner>
+              </div>
+            )}
           </QbFieldset>
         </div>
 
@@ -151,9 +185,9 @@ export default async function SettingsPage() {
             <table className="qb-grid bg-white min-w-[760px]">
               <thead>
                 <tr>
-                  <th style={{ width: 180 }}>Permission</th>
+                  <th style={{ width: 281 }}>Permission</th>
                   {roles.map((r) => (
-                    <th key={r.id} className="text-center" style={{ width: 96 }}>
+                    <th key={r.id} className="text-center" style={{ width: 152 }}>
                       {ROLE_LABELS[r.code as RoleCodeName] ?? r.name}
                     </th>
                   ))}
@@ -162,7 +196,7 @@ export default async function SettingsPage() {
               <tbody>
                 {KEY_PERMISSIONS.map((perm) => (
                   <tr key={perm}>
-                    <td title={PERMISSION_CATALOG[perm]?.description}>
+                    <td className="qb-cell-wrap" title={PERMISSION_CATALOG[perm]?.description}>
                       {PERMISSION_CATALOG[perm]?.description ?? perm}
                     </td>
                     {roles.map((role) => {
@@ -181,8 +215,8 @@ export default async function SettingsPage() {
                     })}
                   </tr>
                 ))}
-                <tr className="bg-qb-grid-header">
-                  <td className="font-bold">Max discount below minimum</td>
+                <tr className="qb-group-row">
+                  <td>Max discount below minimum</td>
                   {roles.map((role) => (
                     <td key={role.id} className="text-center font-bold">
                       {num(role.maxDiscountPct) > 0
@@ -208,53 +242,54 @@ export default async function SettingsPage() {
           </div>
         </QbFieldset>
 
-        <div className="grid grid-cols-1 lg:grid-cols-2 gap-2 items-start">
-          <QbFieldset legend="Terms">
-            <table className="qb-grid bg-white">
-              <thead>
-                <tr>
-                  <th>Name</th>
-                  <th style={{ width: 70 }} className="text-right">Net Days</th>
-                  <th style={{ width: 90 }} className="text-right">Discount</th>
-                </tr>
-              </thead>
-              <tbody>
-                {terms.map((t) => (
-                  <tr key={t.id}>
-                    <td>{t.name}</td>
-                    <td className="qb-grid-num">{t.netDays}</td>
-                    <td className="qb-grid-num">
-                      {num(t.discountPct) > 0
-                        ? formatPercent(num(t.discountPct), 0) + " / " + t.discountDays + "d"
-                        : "—"}
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </QbFieldset>
+        <QbFieldset legend="Terms & Sales Tax">
+          <TermsAndTaxPanel
+            terms={terms.map((t) => ({
+              id: t.id, name: t.name, netDays: t.netDays,
+              discountPct: num(t.discountPct), discountDays: t.discountDays,
+              isActive: t.isActive, inUse: t._count.invoices + t._count.bills,
+            }))}
+            taxCodes={taxCodes.map((t) => ({
+              id: t.id, code: t.code, name: t.name, rate: num(t.rate),
+              isActive: t.isActive, inUse: t._count.invoices,
+              components: t.components.map((c) => ({
+                id: c.id,
+                name: c.name,
+                authority: c.authority,
+                rate: num(c.rate),
+                accountId: c.accountId,
+                accountLabel: c.account
+                  ? c.account.number + " " + c.account.name
+                  : null,
+                isActive: c.isActive,
+              })),
+            }))}
+            taxAccounts={taxLiabilityAccounts}
+          />
+        </QbFieldset>
+        </>
+        ) : null}
 
-          <QbFieldset legend="Sales Tax Codes">
-            <table className="qb-grid bg-white">
-              <thead>
-                <tr>
-                  <th style={{ width: 110 }}>Code</th>
-                  <th>Jurisdiction</th>
-                  <th style={{ width: 80 }} className="text-right">Rate</th>
-                </tr>
-              </thead>
-              <tbody>
-                {taxCodes.map((t) => (
-                  <tr key={t.id} className={cn(!t.isActive && "text-qb-inkDisabled")}>
-                    <td className="font-qbMono">{t.code}</td>
-                    <td>{t.name}</td>
-                    <td className="qb-grid-num">{formatPercent(num(t.rate), 3)}</td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </QbFieldset>
-        </div>
+        {canManageStock ? (
+          <div id="cheque-stock" className="scroll-mt-2">
+            <QbFieldset legend="Cheque Stock & Print Alignment">
+              <div className="p-2">
+                <ChequeTemplateSettings
+                  rows={chequeTemplates.map((t) => ({
+                    id: t.id,
+                    name: t.name,
+                    layout: t.layout,
+                    position: t.position,
+                    offsetXmm: num(t.offsetXmm),
+                    offsetYmm: num(t.offsetYmm),
+                    isDefault: t.isDefault,
+                    isActive: t.isActive,
+                  }))}
+                />
+              </div>
+            </QbFieldset>
+          </div>
+        ) : null}
       </div>
     </QbWindow>
   );

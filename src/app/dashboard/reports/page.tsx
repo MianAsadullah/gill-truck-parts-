@@ -4,7 +4,8 @@ import { getCurrentUser } from "@/lib/auth";
 import { PERM } from "@/lib/permissions";
 import { QbWindow, QbFieldset } from "@/components/qb/Ui";
 
-export const metadata = { title: "Reports — Gill Truck Parts" };
+import { IconReport } from "@/components/qb/icons";
+export const metadata = { title: "Reports" };
 
 interface ReportLink {
   label: string;
@@ -28,6 +29,13 @@ const GROUPS: { title: string; reports: ReportLink[] }[] = [
         href: "/dashboard/reports/sales-tax",
         description: "Taxable and non-taxable sales with tax collected, per tax code.",
         permission: PERM.REPORTS_VIEW_SALES,
+      },
+      {
+        label: "Customer Statements",
+        href: "/dashboard/statements",
+        description:
+          "The month's statement run — what each account owes, proved against 1200 before printing.",
+        permission: PERM.SALES_VIEW,
       },
       {
         label: "A/R Aging Summary",
@@ -68,6 +76,25 @@ const GROUPS: { title: string; reports: ReportLink[] }[] = [
         href: "/dashboard/purchase-orders?filter=receivable",
         description: "Orders awaiting delivery, with received-versus-ordered progress.",
         permission: PERM.PURCHASING_VIEW,
+      },
+    ],
+  },
+  {
+    title: "Financial Statements",
+    reports: [
+      {
+        label: "Profit & Loss",
+        href: "/dashboard/reports/profit-loss",
+        description:
+          "Income against cost of sales and expenses for a period, with gross margin.",
+        permission: PERM.REPORTS_VIEW_PROFIT,
+      },
+      {
+        label: "Balance Sheet",
+        href: "/dashboard/reports/balance-sheet",
+        description:
+          "What the business owns and owes on a date, with earnings not yet closed to retained earnings.",
+        permission: PERM.ACCOUNTING_VIEW_GL,
       },
     ],
   },
@@ -115,7 +142,7 @@ export default async function ReportsPage() {
   })).filter((g) => g.reports.length > 0);
 
   return (
-    <QbWindow title="Report Centre" subtitle={"— " + user.roleName} bodyClassName="bg-qb-chrome">
+    <QbWindow icon={<IconReport />} title="Report Centre" subtitle={"— " + user.roleName} bodyClassName="bg-qb-chrome">
       <div className="p-2 grid grid-cols-1 md:grid-cols-2 gap-2 items-start">
         {groups.map((group) => (
           <QbFieldset key={group.title} legend={group.title}>

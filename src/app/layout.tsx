@@ -1,10 +1,15 @@
 import type { Metadata, Viewport } from "next";
+import { BRANDING } from "@/lib/branding";
 import "./globals.css";
 
 export const metadata: Metadata = {
-  title: "Gill Truck Parts — Enterprise Management",
+  title: {
+    default: BRANDING.productName,
+    // Pages set their own title; the product name is the suffix.
+    template: "%s \u00B7 " + BRANDING.productName,
+  },
   description:
-    "Inventory, counter sales, purchasing and accounting for Gill Truck Parts.",
+    "Inventory, counter sales, purchasing and accounting for heavy-duty truck parts.",
 };
 
 export const viewport: Viewport = {

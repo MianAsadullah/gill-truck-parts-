@@ -7,7 +7,8 @@ import { formatMoney, num, round2, sumMoney } from "@/lib/money";
 import { agingBucket, AGING_BUCKETS, type AgingBucketLabel } from "@/lib/ledger";
 import { QbWindow, QbBanner, QbEmpty, QbButton, QbInput } from "@/components/qb/Ui";
 
-export const metadata = { title: "A/P Aging Summary — Gill Truck Parts" };
+import { IconLedger } from "@/components/qb/icons";
+export const metadata = { title: "A/P Aging Summary" };
 
 const BUCKETS = AGING_BUCKETS.map((b) => b.label);
 
@@ -31,7 +32,7 @@ export default async function ApAgingPage({
 
   if (!user.permissions.includes(PERM.PURCHASING_VIEW)) {
     return (
-      <QbWindow title="A/P Aging Summary">
+      <QbWindow icon={<IconLedger />} title="A/P Aging Summary">
         <div className="p-3">
           <QbBanner variant="err" title="Access denied">
             Your role ({user.roleName}) cannot view payables.
@@ -133,7 +134,7 @@ export default async function ApAgingPage({
   const unbilledTotal = sumMoney(rows.map((r) => r.unbilled));
 
   return (
-    <QbWindow
+    <QbWindow icon={<IconLedger />}
       title="A/P Aging Summary"
       subtitle={"— as of " + asOf.toLocaleDateString("en-US")}
       bodyClassName="bg-white"
@@ -177,14 +178,14 @@ export default async function ApAgingPage({
           <table className="qb-grid">
             <thead>
               <tr>
-                <th style={{ width: 64 }}>No.</th>
+                <th style={{ width: 103 }}>No.</th>
                 <th>Vendor</th>
                 {BUCKETS.map((b) => (
-                  <th key={b} style={{ width: 96 }} className="text-right">
+                  <th key={b} style={{ width: 152 }} className="text-right">
                     {b}
                   </th>
                 ))}
-                <th style={{ width: 104 }} className="text-right">
+                <th style={{ width: 164 }} className="text-right">
                   Total
                 </th>
               </tr>

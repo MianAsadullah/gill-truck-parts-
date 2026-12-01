@@ -4,6 +4,7 @@ import { PERM } from "@/lib/permissions";
 import { prisma } from "@/lib/db";
 import { formatCurrency, formatMoney, num, sumMoney } from "@/lib/money";
 import { QbWindow, QbFieldset, QbBanner, QbPill, QbEmpty } from "@/components/qb/Ui";
+import { IconHome } from "@/components/qb/icons";
 import {
   QbWorkflowPanel,
   QbWorkflowTile,
@@ -11,7 +12,7 @@ import {
 } from "@/components/qb/Workflow";
 import { SYSTEM_ACCOUNTS } from "@/lib/ledger";
 
-export const metadata = { title: "Home — Gill Truck Parts" };
+export const metadata = { title: "Home" };
 
 /**
  * The QuickBooks Home Page.
@@ -134,12 +135,12 @@ export default async function DashboardHome() {
 
   return (
     <div className="flex flex-col gap-2 min-h-0">
-      <QbWindow
+      <QbWindow icon={<IconHome />}
         title="Home"
         subtitle={"— " + user.fullName}
         bodyClassName="bg-qb-chrome"
       >
-        <div className="p-2 grid grid-cols-1 xl:grid-cols-[1fr_280px] gap-2 items-start">
+        <div className="p-2 grid grid-cols-1 xl:grid-cols-[1fr_360px] gap-2 items-start">
           {/* ───────────────────────────── Workflow diagrams ───────────── */}
           <div className="flex flex-col gap-2 min-w-0">
             <QbWorkflowPanel title="Vendors">
@@ -171,6 +172,13 @@ export default async function DashboardHome() {
                 icon="checks"
                 disabled={!can(PERM.PURCHASING_PAY_BILL)}
               />
+              <QbFlowArrow />
+              <QbWorkflowTile
+                label="Print Cheque"
+                href="/dashboard/cheques/new"
+                icon="cheque"
+                disabled={!can(PERM.BANKING_WRITE_CHEQUE)}
+              />
               <div className="w-px self-stretch bg-qb-line mx-2" aria-hidden="true" />
               <QbWorkflowTile
                 label="Vendors"
@@ -199,9 +207,9 @@ export default async function DashboardHome() {
               <QbFlowArrow />
               <QbWorkflowTile
                 label="Record Deposits"
-                href="/dashboard/accounting/deposits"
+                href="/dashboard/deposits"
                 icon="deposit"
-                disabled={!can(PERM.ACCOUNTING_POST_JOURNAL)}
+                disabled={!can(PERM.BANKING_RECORD_DEPOSIT)}
               />
               <div className="w-px self-stretch bg-qb-line mx-2" aria-hidden="true" />
               <QbWorkflowTile
@@ -267,7 +275,7 @@ export default async function DashboardHome() {
                 <tbody>
                   <tr>
                     <td>Accounts Receivable</td>
-                    <td className="qb-grid-num w-[88px]">
+                    <td className="qb-grid-num w-[124px]">
                       {formatMoney(arTotal)}
                     </td>
                   </tr>
@@ -302,7 +310,7 @@ export default async function DashboardHome() {
                 <tbody>
                   <tr>
                     <td>Invoiced</td>
-                    <td className="qb-grid-num w-[88px]">
+                    <td className="qb-grid-num w-[124px]">
                       {formatMoney(todaySales)}
                     </td>
                   </tr>
@@ -384,13 +392,13 @@ export default async function DashboardHome() {
 
             {can(PERM.AUDIT_VIEW) && recentOverrides.length > 0 ? (
               <QbFieldset legend="Recent Price Overrides">
-                <table className="qb-grid">
+                <table className="qb-grid qb-grid-sub !table-auto">
                   <thead>
                     <tr>
                       <th>Item</th>
-                      <th className="text-right w-[52px]">Min</th>
-                      <th className="text-right w-[52px]">Sold</th>
-                      <th className="w-[40px]">By</th>
+                      <th className="text-right">Min</th>
+                      <th className="text-right">Sold</th>
+                      <th className="w-[46px]">By</th>
                     </tr>
                   </thead>
                   <tbody>
@@ -419,7 +427,7 @@ export default async function DashboardHome() {
       </QbWindow>
 
       {/* ─────────────────────────────── Recent invoices ───────────────── */}
-      <QbWindow title="Recent Invoices" bodyClassName="bg-white">
+      <QbWindow icon={<IconHome />} title="Recent Invoices" bodyClassName="bg-white">
         {recentInvoices.length === 0 ? (
           <QbEmpty>
             No invoices yet.{" "}
@@ -431,12 +439,12 @@ export default async function DashboardHome() {
           <table className="qb-grid">
             <thead>
               <tr>
-                <th style={{ width: 90 }}>Invoice #</th>
-                <th style={{ width: 80 }}>Date</th>
+                <th style={{ width: 142 }}>Invoice #</th>
+                <th style={{ width: 128 }}>Date</th>
                 <th>Customer</th>
-                <th style={{ width: 90 }}>Plate</th>
-                <th style={{ width: 100 }}>Status</th>
-                <th style={{ width: 90 }} className="text-right">
+                <th style={{ width: 142 }}>Plate</th>
+                <th style={{ width: 196 }}>Status</th>
+                <th style={{ width: 142 }} className="text-right">
                   Amount
                 </th>
               </tr>

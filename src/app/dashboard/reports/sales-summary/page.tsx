@@ -4,9 +4,10 @@ import { PERM } from "@/lib/permissions";
 import { prisma } from "@/lib/db";
 import { formatMoney, formatPercent, formatQty, marginPct, num, round2, sumMoney } from "@/lib/money";
 import { QbWindow, QbBanner, QbEmpty, QbButton, QbInput } from "@/components/qb/Ui";
+import { IconReport } from "@/components/qb/icons";
 import { cn } from "@/lib/cn";
 
-export const metadata = { title: "Sales by Item — Gill Truck Parts" };
+export const metadata = { title: "Sales by Item" };
 
 /**
  * Sales by Item Summary (REP).
@@ -25,7 +26,7 @@ export default async function SalesSummaryPage({
 
   if (!user.permissions.includes(PERM.REPORTS_VIEW_SALES)) {
     return (
-      <QbWindow title="Sales by Item Summary">
+      <QbWindow icon={<IconReport />} title="Sales by Item Summary">
         <div className="p-3">
           <QbBanner variant="err" title="Access denied">
             Your role ({user.roleName}) cannot run sales reports.
@@ -141,7 +142,7 @@ export default async function SalesSummaryPage({
   const totalQty = rows.reduce((s, r) => s + r.qty, 0);
 
   return (
-    <QbWindow
+    <QbWindow icon={<IconReport />}
       title="Sales by Item Summary"
       subtitle={
         "— " +
@@ -175,16 +176,16 @@ export default async function SalesSummaryPage({
         <table className="qb-grid">
           <thead>
             <tr>
-              <th style={{ width: 130 }}>Item</th>
+              <th style={{ width: 205 }}>Item</th>
               <th>Description</th>
-              <th style={{ width: 70 }} className="text-right">Units</th>
-              <th style={{ width: 110 }} className="text-right">Revenue</th>
-              <th style={{ width: 58 }} className="text-right">% of Sales</th>
+              <th style={{ width: 111 }} className="text-right">Units</th>
+              <th style={{ width: 174 }} className="text-right">Revenue</th>
+              <th style={{ width: 106 }} className="text-right">% of Sales</th>
               {showProfit ? (
                 <>
-                  <th style={{ width: 110 }} className="text-right">Cost</th>
-                  <th style={{ width: 110 }} className="text-right">Gross Profit</th>
-                  <th style={{ width: 58 }} className="text-right">GP%</th>
+                  <th style={{ width: 174 }} className="text-right">Cost</th>
+                  <th style={{ width: 174 }} className="text-right">Gross Profit</th>
+                  <th style={{ width: 94 }} className="text-right">GP%</th>
                 </>
               ) : null}
             </tr>
@@ -196,7 +197,7 @@ export default async function SalesSummaryPage({
               return (
                 <tr key={r.key}>
                   <td className="font-qbMono">{r.sku}</td>
-                  <td className="truncate" title={r.description}>{r.description}</td>
+                  <td className="qb-cell-wrap" title={r.description}>{r.description}</td>
                   <td className="qb-grid-num">{formatQty(r.qty)}</td>
                   <td className="qb-grid-num">{formatMoney(r.revenue)}</td>
                   <td className="qb-grid-num text-qb-inkMuted">

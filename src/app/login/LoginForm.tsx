@@ -4,6 +4,7 @@ import { useActionState } from "react";
 import { useFormStatus } from "react-dom";
 import { login, type LoginState } from "@/server/actions/auth";
 import { QbButton, QbField, QbInput, QbBanner } from "@/components/qb/Ui";
+import { BRANDING } from "@/lib/branding";
 
 /**
  * The QuickBooks "Open Company" sign-in dialog: a small square window,
@@ -33,28 +34,30 @@ export function LoginForm() {
   );
 
   return (
-    <div className="qb-window w-full max-w-[420px]">
+    <div className="qb-window w-full max-w-[440px] relative">
       <div className="qb-window-title">
-        <span>Gill Truck Parts &mdash; Sign In</span>
+        <span>Sign In</span>
       </div>
 
       <form action={formAction} className="bg-qb-chrome">
         <div className="px-4 pt-4 pb-2">
           <div className="flex items-start gap-3 pb-4">
-            <div
-              className="w-[38px] h-[38px] bg-qb-green text-white font-bold
-                         text-qb-xl flex items-center justify-center shrink-0
-                         border border-qb-greenDark"
+            <span
+              className="w-11 h-11 shrink-0 rounded-qb bg-qb-blue flex items-center
+                         justify-center shadow-[0_4px_14px_-2px_rgba(37,99,235,0.6)]"
               aria-hidden="true"
             >
-              GT
-            </div>
+              <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="#fff" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
+                <path d="M12 2.5 21 7v10l-9 4.5L3 17V7z" />
+                <path d="M3 7l9 4.5L21 7M12 11.5V21" />
+              </svg>
+            </span>
             <div className="min-w-0">
-              <div className="text-qb-lg font-bold leading-tight">
-                Gill Truck Parts
+              <div className="text-qb-xl font-bold leading-tight">
+                {BRANDING.productName}
               </div>
               <div className="text-qb text-qb-inkMuted">
-                Inventory, Counter Sales &amp; Accounting
+                {BRANDING.tagline}
               </div>
             </div>
           </div>
@@ -103,7 +106,7 @@ export function LoginForm() {
       */}
       <div className="border-t border-qb-border bg-qb-chromeAlt px-4 py-2">
         <div className="qb-fieldset-legend pb-1">Demo Accounts</div>
-        <table className="qb-grid">
+        <table className="qb-grid qb-grid-sub">
           <thead>
             <tr>
               <th style={{ width: "34%" }}>User</th>

@@ -9,16 +9,36 @@
 // Product.averageCost / lastCost / standardCost are COST-BEARING columns.
 // They must never be serialized to a client whose role lacks
 // PERM.INVENTORY_VIEW_COST. Enforcement lives in src/lib/product-dto.ts
-// (toProductDTO) which is the ONLY sanctioned way to send a Product to the
-// browser, plus Postgres row-level security policies in
-// prisma/migrations/*_rls_cost_protection for direct/Supabase API access.
+// (toProductDTO), which is the ONLY sanctioned way to send a Product to the
+// browser.
+//
+// That enforcement is in the APPLICATION ONLY. There are no column
+// privileges or row-level security policies in the database, so anything
+// that reaches Postgres with these credentials and does not go through
+// toProductDTO — a hosted provider's auto-generated REST API, a BI tool, a
+// psql session — reads cost freely. That is a deployment decision, not a
+// bug, and it is documented under "Database-level enforcement" in README.md.
+// Do not describe this column set as protected at the database level until
+// a migration there actually does it.
 
 generator client {
   provider = "prisma-client-js"
 }
 
 datasource db {
-  provider = "postgresql"
+  provider  = "postgresql"
+  // The app's connection. In serverless (Vercel) this MUST be a pooled
+  // connection — every warm lambda holds its own pool, and a few dozen
+  // concurrent functions against a direct Postgres connection will exhaust
+  // max_connections and start refusing requests under exactly the load you
+  // deployed for.
+  url       = env("DATABASE_URL")
+  // Migrations and introspection go direct. `prisma migrate deploy` takes a
+  // Postgres advisory lock and issues DDL in a session that must outlive a
+  // single statement; a transaction-mode pooler (pgBouncer, Supabase :6543)
+  // hands out a different backend per statement, so the lock is taken and
+  // lost and the migration fails or half-applies. Point this at port 5432.
+  directUrl = env("DIRECT_URL")
 }
 
 // ───────────────────────────────────────────────────────────── SECURITY (SEC)
@@ -33,15 +53,15 @@ enum RoleCode {
 }
 
 model Role {
-  id          String   @id @default(cuid())
-  code        RoleCode @unique
-  name        String
-  description String?
+  id             String   @id @default(cuid())
+  code           RoleCode @unique
+  name           String
+  description    String?
   // Hard ceiling used by the pricing engine: a role may never approve an
   // override discount deeper than this fraction (0.25 = 25% below minimum).
-  maxDiscountPct Decimal @default(0) @db.Decimal(5, 4)
-  isSystem    Boolean  @default(true)
-  createdAt   DateTime @default(now())
+  maxDiscountPct Decimal  @default(0) @db.Decimal(5, 4)
+  isSystem       Boolean  @default(true)
+  createdAt      DateTime @default(now())
 
   users       User[]
   permissions RolePermission[]
@@ -50,9 +70,9 @@ model Role {
 }
 
 model Permission {
-  id          String  @id @default(cuid())
+  id          String @id @default(cuid())
   // Dotted key, e.g. "inventory.view_cost". Mirrors PERM in src/lib/permissions.ts
-  key         String  @unique
+  key         String @unique
   description String
   category    String
 
@@ -73,34 +93,55 @@ model RolePermission {
 }
 
 model User {
-  id           String   @id @default(cuid())
-  employeeCode String   @unique // "Rep" initials shown on invoices, e.g. "JG"
-  email        String   @unique
-  fullName     String
-  passwordHash String
+  id               String    @id @default(cuid())
+  employeeCode     String    @unique // "Rep" initials shown on invoices, e.g. "JG"
+  email            String    @unique
+  fullName         String
+  passwordHash     String
   // Short numeric code a manager types into the override dialog at the
   // counter without handing over their password. Hashed, never plaintext.
   overrideCodeHash String?
-  roleId       String
-  isActive     Boolean  @default(true)
-  lastLoginAt  DateTime?
-  createdAt    DateTime @default(now())
-  updatedAt    DateTime @updatedAt
+  roleId           String
+  isActive         Boolean   @default(true)
+  lastLoginAt      DateTime?
+  createdAt        DateTime  @default(now())
+  updatedAt        DateTime  @updatedAt
 
   role Role @relation(fields: [roleId], references: [id])
 
-  invoicesCreated   Invoice[]        @relation("InvoiceCreatedBy")
-  invoicesRepped    Invoice[]        @relation("InvoiceRep")
-  purchaseOrders    PurchaseOrder[]
-  auditLogs         AuditLog[]
-  overridesRequested PriceOverride[] @relation("OverrideRequestedBy")
-  overridesApproved  PriceOverride[] @relation("OverrideApprovedBy")
-  journalEntries    JournalEntry[]
-  sessions          Session[]
-  receipts          Receipt[]       @relation("ReceiptCreatedBy")
-  inventoryMoves    InventoryMovement[] @relation("MovementCreatedBy")
-  customerPayments  CustomerPayment[]   @relation("CustomerPaymentCreatedBy")
-  billPayments      BillPayment[]       @relation("BillPaymentCreatedBy")
+  invoicesCreated          Invoice[]                 @relation("InvoiceCreatedBy")
+  invoicesRepped           Invoice[]                 @relation("InvoiceRep")
+  purchaseOrders           PurchaseOrder[]
+  auditLogs                AuditLog[]
+  overridesRequested       PriceOverride[]           @relation("OverrideRequestedBy")
+  overridesApproved        PriceOverride[]           @relation("OverrideApprovedBy")
+  journalEntries           JournalEntry[]
+  sessions                 Session[]
+  receipts                 Receipt[]                 @relation("ReceiptCreatedBy")
+  inventoryMoves           InventoryMovement[]       @relation("MovementCreatedBy")
+  customerPayments         CustomerPayment[]         @relation("CustomerPaymentCreatedBy")
+  billPayments             BillPayment[]             @relation("BillPaymentCreatedBy")
+  chequesCreated           Cheque[]                  @relation("ChequeCreatedBy")
+  chequesPrinted           Cheque[]                  @relation("ChequePrintedBy")
+  chequesVoided            Cheque[]                  @relation("ChequeVoidedBy")
+  chequesReceived          Cheque[]                  @relation("ChequeEmployee")
+  creditMemosCreated       CreditMemo[]              @relation("CreditMemoCreatedBy")
+  creditMemosVoided        CreditMemo[]              @relation("CreditMemoVoidedBy")
+  creditsApplied           CreditApplication[]       @relation("CreditAppliedBy")
+  coresWaived              CoreDeposit[]             @relation("CoreWaivedBy")
+  warrantyCreated          WarrantyClaim[]           @relation("WarrantyCreatedBy")
+  warrantyApproved         WarrantyClaim[]           @relation("WarrantyApprovedBy")
+  vendorCreditsCreated     VendorCredit[]            @relation("VendorCreditCreatedBy")
+  vendorCreditsVoided      VendorCredit[]            @relation("VendorCreditVoidedBy")
+  vendorCreditsApplied     VendorCreditApplication[] @relation("VendorCreditAppliedBy")
+  reconciliationsStarted   BankReconciliation[]      @relation("ReconciliationCreatedBy")
+  periodCloses             PeriodClose[]
+  reconciliationsCompleted BankReconciliation[]      @relation("ReconciliationCompletedBy")
+  depositsCreated          Deposit[]                 @relation("DepositCreatedBy")
+  depositsVoided           Deposit[]                 @relation("DepositVoidedBy")
+  payrollEntries           PayrollEntry[]            @relation("PayrollEmployee")
+  fixedAssetsCreated       FixedAsset[]              @relation("FixedAssetCreatedBy")
+  depreciationsCreated     DepreciationPosting[]     @relation("DepreciationCreatedBy")
 
   @@index([roleId])
   @@map("users")
@@ -124,10 +165,10 @@ model Session {
 // ──────────────────────────────────────────────── PRODUCT MASTER / INVENTORY
 
 enum ItemType {
-  INVENTORY     // stocked part, decrements QtyOnHand, posts COGS
+  INVENTORY // stocked part, decrements QtyOnHand, posts COGS
   NON_INVENTORY // drop-ship / consumable, no stock tracking
-  SERVICE       // labor, shop supplies, diagnostics — never touches inventory
-  OTHER_CHARGE  // freight, core charge, environmental fee
+  SERVICE // labor, shop supplies, diagnostics — never touches inventory
+  OTHER_CHARGE // freight, core charge, environmental fee
 }
 
 model Category {
@@ -153,16 +194,16 @@ model Brand {
 }
 
 model Product {
-  id          String   @id @default(cuid())
-  sku         String   @unique // internal SKU
-  type        ItemType @default(INVENTORY)
-  description String              // short line that lands on the invoice
+  id              String   @id @default(cuid())
+  sku             String   @unique // internal SKU
+  type            ItemType @default(INVENTORY)
+  description     String // short line that lands on the invoice
   longDescription String?
-  categoryId  String?
-  brandId     String?
-  unitOfMeasure String @default("EA")
-  barcode     String?  @unique
-  binLocation String?
+  categoryId      String?
+  brandId         String?
+  unitOfMeasure   String   @default("EA")
+  barcode         String?  @unique
+  binLocation     String?
 
   // ── Selling prices (visible to COUNTER_SALES) ─────────────────────────
   standardPrice Decimal @db.Decimal(14, 4) // default sell / list
@@ -171,8 +212,8 @@ model Product {
   minimumPrice  Decimal @db.Decimal(14, 4)
 
   // ── Costs (NEVER exposed to COUNTER_SALES — see header note) ──────────
-  averageCost Decimal @default(0) @db.Decimal(14, 4) // weighted average
-  lastCost    Decimal @default(0) @db.Decimal(14, 4) // most recent receipt
+  averageCost  Decimal @default(0) @db.Decimal(14, 4) // weighted average
+  lastCost     Decimal @default(0) @db.Decimal(14, 4) // most recent receipt
   standardCost Decimal @default(0) @db.Decimal(14, 4)
 
   // ── Stock ─────────────────────────────────────────────────────────────
@@ -197,19 +238,24 @@ model Product {
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
 
-  category        Category? @relation(fields: [categoryId], references: [id])
-  brand           Brand?    @relation(fields: [brandId], references: [id])
-  preferredVendor Vendor?   @relation(fields: [preferredVendorId], references: [id])
-  incomeAccount    Account? @relation("ItemIncome", fields: [incomeAccountId], references: [id])
-  cogsAccount      Account? @relation("ItemCogs", fields: [cogsAccountId], references: [id])
-  inventoryAccount Account? @relation("ItemInventory", fields: [inventoryAccountId], references: [id])
+  category         Category? @relation(fields: [categoryId], references: [id])
+  brand            Brand?    @relation(fields: [brandId], references: [id])
+  preferredVendor  Vendor?   @relation(fields: [preferredVendorId], references: [id])
+  incomeAccount    Account?  @relation("ItemIncome", fields: [incomeAccountId], references: [id])
+  cogsAccount      Account?  @relation("ItemCogs", fields: [cogsAccountId], references: [id])
+  inventoryAccount Account?  @relation("ItemInventory", fields: [inventoryAccountId], references: [id])
 
-  crossReferences ProductCrossReference[]
-  invoiceLines    InvoiceLine[]
-  poLines         PurchaseOrderLine[]
-  movements       InventoryMovement[]
-  priceOverrides  PriceOverride[]
-  customerPrices  CustomerPrice[]
+  crossReferences   ProductCrossReference[]
+  invoiceLines      InvoiceLine[]
+  creditMemoLines   CreditMemoLine[]
+  coreChargeLines   InvoiceLine[]           @relation("InvoiceLineCoreFor")
+  vendorCreditLines VendorCreditLine[]
+  coreDeposits      CoreDeposit[]
+  warrantyClaims    WarrantyClaim[]
+  poLines           PurchaseOrderLine[]
+  movements         InventoryMovement[]
+  priceOverrides    PriceOverride[]
+  customerPrices    CustomerPrice[]
 
   @@index([categoryId])
   @@index([brandId])
@@ -229,15 +275,15 @@ enum CrossRefType {
 // OEM / alternate / interchange numbers. A counter employee types any of
 // these and the part must come up — this is the backbone of counter lookup.
 model ProductCrossReference {
-  id        String       @id @default(cuid())
-  productId String
-  type      CrossRefType
-  number    String
+  id           String       @id @default(cuid())
+  productId    String
+  type         CrossRefType
+  number       String
   // Normalized: uppercased, punctuation stripped, so "RE-5-0749" matches
   // "re50749". Lookup always queries this column.
-  normalized String
+  normalized   String
   manufacturer String?
-  notes     String?
+  notes        String?
 
   product Product @relation(fields: [productId], references: [id], onDelete: Cascade)
 
@@ -259,18 +305,18 @@ enum MovementType {
 // Immutable inventory ledger. Every change to quantityOnHand writes a row
 // here in the same transaction, so stock is always reconstructable.
 model InventoryMovement {
-  id           String       @id @default(cuid())
-  productId    String
-  type         MovementType
-  quantity     Decimal      @db.Decimal(14, 4) // signed: -3 sold, +10 received
-  unitCost     Decimal      @db.Decimal(14, 4)
-  balanceAfter Decimal      @db.Decimal(14, 4)
-  referenceType String?     // "INVOICE" | "PO_RECEIPT" | "ADJUSTMENT"
-  referenceId   String?
+  id              String       @id @default(cuid())
+  productId       String
+  type            MovementType
+  quantity        Decimal      @db.Decimal(14, 4) // signed: -3 sold, +10 received
+  unitCost        Decimal      @db.Decimal(14, 4)
+  balanceAfter    Decimal      @db.Decimal(14, 4)
+  referenceType   String? // "INVOICE" | "PO_RECEIPT" | "ADJUSTMENT"
+  referenceId     String?
   referenceNumber String?
-  memo         String?
-  occurredAt   DateTime     @default(now())
-  createdById  String?
+  memo            String?
+  occurredAt      DateTime     @default(now())
+  createdById     String?
 
   product   Product @relation(fields: [productId], references: [id])
   createdBy User?   @relation("MovementCreatedBy", fields: [createdById], references: [id])
@@ -290,40 +336,44 @@ enum PriceLevel {
 }
 
 model Customer {
-  id          String @id @default(cuid())
-  customerNo  String @unique
-  companyName String
-  contactName String?
-  email       String?
-  phone       String?
+  id              String  @id @default(cuid())
+  customerNo      String  @unique
+  companyName     String
+  contactName     String?
+  email           String?
+  phone           String?
   billingAddress1 String?
   billingAddress2 String?
-  city        String?
-  state       String?
-  postalCode  String?
+  city            String?
+  state           String?
+  postalCode      String?
 
-  termsId     String?
-  priceLevel  PriceLevel @default(RETAIL)
+  termsId      String?
+  priceLevel   PriceLevel @default(RETAIL)
   // Percent off standardPrice for this customer's level. The pricing engine
   // still clamps the result at Product.minimumPrice.
-  discountPct Decimal @default(0) @db.Decimal(5, 4)
-  creditLimit Decimal @default(0) @db.Decimal(14, 4)
-  balance     Decimal @default(0) @db.Decimal(14, 4)
-  taxExempt   Boolean @default(false)
+  discountPct  Decimal    @default(0) @db.Decimal(5, 4)
+  creditLimit  Decimal    @default(0) @db.Decimal(14, 4)
+  balance      Decimal    @default(0) @db.Decimal(14, 4)
+  taxExempt    Boolean    @default(false)
   resaleCertNo String?
-  taxCodeId   String?
+  taxCodeId    String?
 
   isActive  Boolean  @default(true)
   notes     String?
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
 
-  terms    Terms?    @relation(fields: [termsId], references: [id])
-  taxCode  TaxCode?  @relation(fields: [taxCodeId], references: [id])
-  invoices Invoice[]
-  payments CustomerPayment[]
-  vehicles CustomerVehicle[]
-  prices   CustomerPrice[]
+  terms          Terms?            @relation(fields: [termsId], references: [id])
+  taxCode        TaxCode?          @relation(fields: [taxCodeId], references: [id])
+  invoices       Invoice[]
+  payments       CustomerPayment[]
+  creditMemos    CreditMemo[]
+  coreDeposits   CoreDeposit[]
+  warrantyClaims WarrantyClaim[]
+  vehicles       CustomerVehicle[]
+  prices         CustomerPrice[]
+  refundCheques  Cheque[]          @relation("ChequeCustomer")
 
   @@index([companyName])
   @@map("customers")
@@ -365,11 +415,15 @@ model CustomerPrice {
 }
 
 model Terms {
-  id          String @id @default(cuid())
-  name        String @unique // "Net 30", "2% 10 Net 30", "Due on receipt"
-  netDays     Int    @default(0)
-  discountDays Int   @default(0)
-  discountPct Decimal @default(0) @db.Decimal(5, 4)
+  id           String  @id @default(cuid())
+  name         String  @unique // "Net 30", "2% 10 Net 30", "Due on receipt"
+  netDays      Int     @default(0)
+  discountDays Int     @default(0)
+  discountPct  Decimal @default(0) @db.Decimal(5, 4)
+  /// Retired terms stay on the historical documents that used them but
+  /// stop being offered on new ones. Deleting them instead would orphan
+  /// every invoice that referenced them.
+  isActive     Boolean @default(true)
 
   customers Customer[]
   vendors   Vendor[]
@@ -380,15 +434,17 @@ model Terms {
 }
 
 model TaxCode {
-  id        String  @id @default(cuid())
-  code      String  @unique
-  name      String
-  rate      Decimal @db.Decimal(7, 6) // 0.072500 = 7.25%
-  agency    String?
-  isActive  Boolean @default(true)
+  id       String  @id @default(cuid())
+  code     String  @unique
+  name     String
+  rate     Decimal @db.Decimal(7, 6) // 0.072500 = 7.25%
+  agency   String?
+  isActive Boolean @default(true)
 
-  customers Customer[]
-  invoices  Invoice[]
+  customers   Customer[]
+  invoices    Invoice[]
+  creditMemos CreditMemo[]
+  components  TaxComponent[]
 
   @@map("tax_codes")
 }
@@ -404,55 +460,60 @@ enum InvoiceStatus {
 }
 
 model Invoice {
-  id          String        @id @default(cuid())
-  invoiceNo   String        @unique
-  customerId  String
-  vehicleId   String?
+  id           String        @id @default(cuid())
+  invoiceNo    String        @unique
+  customerId   String
+  vehicleId    String?
   // Denormalized so the plate still prints on the invoice even if the
   // vehicle record is later edited or detached.
   licensePlate String?
-  invoiceDate DateTime      @default(now())
-  dueDate     DateTime?
-  serviceDate DateTime?     // when the work was performed
-  termsId     String?
-  repId       String?       // the "Rep" column, QuickBooks-style
-  poNumber    String?       // customer's own PO
-  status      InvoiceStatus @default(DRAFT)
+  invoiceDate  DateTime      @default(now())
+  dueDate      DateTime?
+  serviceDate  DateTime? // when the work was performed
+  termsId      String?
+  repId        String? // the "Rep" column, QuickBooks-style
+  poNumber     String? // customer's own PO
+  status       InvoiceStatus @default(DRAFT)
 
-  memo        String?
+  memo            String?
   customerMessage String?
 
   // Totals, all persisted (not recomputed on read) so a reprint of a 3-year
   // old invoice is byte-identical to what the customer received.
-  subtotal     Decimal @db.Decimal(14, 4)
+  subtotal      Decimal @db.Decimal(14, 4)
   discountTotal Decimal @default(0) @db.Decimal(14, 4)
-  taxCodeId    String?
-  taxRate      Decimal @default(0) @db.Decimal(7, 6)
-  taxTotal     Decimal @default(0) @db.Decimal(14, 4)
-  total        Decimal @db.Decimal(14, 4)
-  amountPaid   Decimal @default(0) @db.Decimal(14, 4)
-  balanceDue   Decimal @default(0) @db.Decimal(14, 4)
+  taxCodeId     String?
+  taxRate       Decimal @default(0) @db.Decimal(7, 6)
+  taxTotal      Decimal @default(0) @db.Decimal(14, 4)
+  total         Decimal @db.Decimal(14, 4)
+  amountPaid    Decimal @default(0) @db.Decimal(14, 4)
+  balanceDue    Decimal @default(0) @db.Decimal(14, 4)
   // Snapshot of margin at time of sale. Managers/accountants only.
-  costTotal    Decimal @default(0) @db.Decimal(14, 4)
+  costTotal     Decimal @default(0) @db.Decimal(14, 4)
 
   createdById String
   postedAt    DateTime?
   voidedAt    DateTime?
   voidReason  String?
-  createdAt   DateTime @default(now())
-  updatedAt   DateTime @updatedAt
+  createdAt   DateTime  @default(now())
+  updatedAt   DateTime  @updatedAt
 
-  customer Customer         @relation(fields: [customerId], references: [id])
-  vehicle  CustomerVehicle? @relation(fields: [vehicleId], references: [id])
-  terms    Terms?           @relation(fields: [termsId], references: [id])
-  taxCode  TaxCode?         @relation(fields: [taxCodeId], references: [id])
-  rep      User?            @relation("InvoiceRep", fields: [repId], references: [id])
-  createdBy User            @relation("InvoiceCreatedBy", fields: [createdById], references: [id])
+  customer  Customer         @relation(fields: [customerId], references: [id])
+  vehicle   CustomerVehicle? @relation(fields: [vehicleId], references: [id])
+  terms     Terms?           @relation(fields: [termsId], references: [id])
+  taxCode   TaxCode?         @relation(fields: [taxCodeId], references: [id])
+  rep       User?            @relation("InvoiceRep", fields: [repId], references: [id])
+  createdBy User             @relation("InvoiceCreatedBy", fields: [createdById], references: [id])
 
-  lines          InvoiceLine[]
-  overrides      PriceOverride[]
-  journalEntries JournalEntry[]
-  payments       PaymentApplication[]
+  lines              InvoiceLine[]
+  overrides          PriceOverride[]
+  journalEntries     JournalEntry[]
+  payments           PaymentApplication[]
+  creditMemos        CreditMemo[]
+  creditApplications CreditApplication[]
+  coreDeposits       CoreDeposit[]
+  warrantyClaims     WarrantyClaim[]
+  taxLines           DocumentTaxLine[]
 
   @@index([customerId, invoiceDate])
   @@index([status])
@@ -468,31 +529,40 @@ model InvoiceLine {
   // NULL productId == a manual labor / service / misc line. The counter types
   // a free-form description and rate; nothing is deducted from inventory.
   productId String?
-  isManual  Boolean @default(false)
+  isManual  Boolean  @default(false)
   itemType  ItemType @default(INVENTORY)
 
   // Snapshotted so historical invoices never drift when the product master
   // is edited.
-  sku         String?
-  description String
-  quantity    Decimal @db.Decimal(14, 4)
-  unitOfMeasure String @default("EA")
-  rate        Decimal @db.Decimal(14, 4)
-  amount      Decimal @db.Decimal(14, 4) // quantity * rate, server-computed
-  isTaxable   Boolean @default(true)
+  sku           String?
+  description   String
+  quantity      Decimal @db.Decimal(14, 4)
+  unitOfMeasure String  @default("EA")
+  rate          Decimal @db.Decimal(14, 4)
+  amount        Decimal @db.Decimal(14, 4) // quantity * rate, server-computed
+  isTaxable     Boolean @default(true)
 
   // Cost snapshot — restricted column, stripped by toInvoiceDTO for roles
   // without inventory.view_cost.
-  unitCost  Decimal @default(0) @db.Decimal(14, 4)
+  unitCost   Decimal @default(0) @db.Decimal(14, 4)
   costAmount Decimal @default(0) @db.Decimal(14, 4)
 
   // Set when this line's rate fell below Product.minimumPrice and a manager
   // approved it. Points at the immutable PriceOverride record.
   priceOverrideId String? @unique
 
-  product       Product?       @relation(fields: [productId], references: [id])
-  invoice       Invoice        @relation(fields: [invoiceId], references: [id], onDelete: Cascade)
-  priceOverride PriceOverride? @relation(fields: [priceOverrideId], references: [id])
+  /// True for the core-deposit line that accompanies a rebuildable part.
+  /// Marked explicitly rather than inferred from the description, because
+  /// posting creates a CoreDeposit from it and guessing from free text is
+  /// how a customer ends up owing a core on a set of wiper blades.
+  isCoreCharge     Boolean @default(false)
+  /// Which part this core deposit is held against.
+  coreForProductId String?
+
+  product        Product?       @relation(fields: [productId], references: [id])
+  coreForProduct Product?       @relation("InvoiceLineCoreFor", fields: [coreForProductId], references: [id])
+  invoice        Invoice        @relation(fields: [invoiceId], references: [id], onDelete: Cascade)
+  priceOverride  PriceOverride? @relation(fields: [priceOverrideId], references: [id])
 
   @@unique([invoiceId, lineNo])
   @@index([productId])
@@ -510,13 +580,13 @@ model PriceOverride {
   sku       String
   lineNo    Int?
 
-  minimumPrice   Decimal @db.Decimal(14, 4) // floor that was breached
-  standardPrice  Decimal @db.Decimal(14, 4)
-  approvedPrice  Decimal @db.Decimal(14, 4) // what was actually charged
-  quantity       Decimal @db.Decimal(14, 4)
+  minimumPrice     Decimal @db.Decimal(14, 4) // floor that was breached
+  standardPrice    Decimal @db.Decimal(14, 4)
+  approvedPrice    Decimal @db.Decimal(14, 4) // what was actually charged
+  quantity         Decimal @db.Decimal(14, 4)
   // (minimumPrice - approvedPrice) * quantity — the dollars given away
   concessionAmount Decimal @db.Decimal(14, 4)
-  discountPct    Decimal @db.Decimal(7, 6)
+  discountPct      Decimal @db.Decimal(7, 6)
 
   requestedById String
   approvedById  String
@@ -539,27 +609,30 @@ model PriceOverride {
 // ────────────────────────────────────────────────── PURCHASING / VENDORS (PUR)
 
 model Vendor {
-  id         String @id @default(cuid())
-  vendorNo   String @unique
+  id          String   @id @default(cuid())
+  vendorNo    String   @unique
   companyName String
   contactName String?
-  email      String?
-  phone      String?
-  address1   String?
-  city       String?
-  state      String?
-  postalCode String?
-  termsId    String?
-  accountNo  String? // our account number with them
-  balance    Decimal @default(0) @db.Decimal(14, 4)
-  isActive   Boolean @default(true)
-  notes      String?
-  createdAt  DateTime @default(now())
-  updatedAt  DateTime @updatedAt
+  email       String?
+  phone       String?
+  address1    String?
+  city        String?
+  state       String?
+  postalCode  String?
+  termsId     String?
+  accountNo   String? // our account number with them
+  balance     Decimal  @default(0) @db.Decimal(14, 4)
+  isActive    Boolean  @default(true)
+  notes       String?
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
 
   terms          Terms?          @relation(fields: [termsId], references: [id])
   purchaseOrders PurchaseOrder[]
   bills          Bill[]
+  cheques        Cheque[]        @relation("ChequeVendor")
+  warrantyClaims WarrantyClaim[] @relation("WarrantyVendor")
+  vendorCredits  VendorCredit[]
   products       Product[]
 
   @@index([companyName])
@@ -576,14 +649,14 @@ enum POStatus {
 }
 
 model PurchaseOrder {
-  id        String   @id @default(cuid())
-  poNumber  String   @unique
-  vendorId  String
-  orderDate DateTime @default(now())
+  id           String    @id @default(cuid())
+  poNumber     String    @unique
+  vendorId     String
+  orderDate    DateTime  @default(now())
   expectedDate DateTime?
-  shipVia   String?
-  status    POStatus @default(DRAFT)
-  memo      String?
+  shipVia      String?
+  status       POStatus  @default(DRAFT)
+  memo         String?
 
   subtotal Decimal @db.Decimal(14, 4)
   freight  Decimal @default(0) @db.Decimal(14, 4)
@@ -591,8 +664,8 @@ model PurchaseOrder {
 
   createdById String
   closedAt    DateTime?
-  createdAt   DateTime @default(now())
-  updatedAt   DateTime @updatedAt
+  createdAt   DateTime  @default(now())
+  updatedAt   DateTime  @updatedAt
 
   vendor    Vendor              @relation(fields: [vendorId], references: [id])
   createdBy User                @relation(fields: [createdById], references: [id])
@@ -606,22 +679,22 @@ model PurchaseOrder {
 }
 
 model PurchaseOrderLine {
-  id        String @id @default(cuid())
-  poId      String
-  lineNo    Int
-  productId String?
-  sku       String?
-  description String
+  id           String  @id @default(cuid())
+  poId         String
+  lineNo       Int
+  productId    String?
+  sku          String?
+  description  String
   vendorPartNo String?
 
   quantityOrdered  Decimal @db.Decimal(14, 4)
   quantityReceived Decimal @default(0) @db.Decimal(14, 4)
   quantityBilled   Decimal @default(0) @db.Decimal(14, 4)
-  unitCost Decimal @db.Decimal(14, 4)
-  amount   Decimal @db.Decimal(14, 4)
+  unitCost         Decimal @db.Decimal(14, 4)
+  amount           Decimal @db.Decimal(14, 4)
 
-  po       PurchaseOrder  @relation(fields: [poId], references: [id], onDelete: Cascade)
-  product  Product?       @relation(fields: [productId], references: [id])
+  po           PurchaseOrder @relation(fields: [poId], references: [id], onDelete: Cascade)
+  product      Product?      @relation(fields: [productId], references: [id])
   receiptLines ReceiptLine[]
 
   @@unique([poId, lineNo])
@@ -630,16 +703,16 @@ model PurchaseOrderLine {
 
 // A physical receipt against a PO. Partial receipts are the norm.
 model Receipt {
-  id            String   @id @default(cuid())
-  receiptNo     String   @unique
-  poId          String
-  receivedDate  DateTime @default(now())
+  id                String   @id @default(cuid())
+  receiptNo         String   @unique
+  poId              String
+  receivedDate      DateTime @default(now())
   vendorPackingSlip String?
-  memo          String?
+  memo              String?
   // true once a Bill has been posted against this receipt
-  isBilled      Boolean  @default(false)
-  createdById   String
-  createdAt     DateTime @default(now())
+  isBilled          Boolean  @default(false)
+  createdById       String
+  createdAt         DateTime @default(now())
 
   po        PurchaseOrder @relation(fields: [poId], references: [id])
   createdBy User          @relation("ReceiptCreatedBy", fields: [createdById], references: [id])
@@ -651,12 +724,12 @@ model Receipt {
 }
 
 model ReceiptLine {
-  id          String  @id @default(cuid())
-  receiptId   String
-  poLineId    String
-  quantity    Decimal @db.Decimal(14, 4)
-  unitCost    Decimal @db.Decimal(14, 4)
-  amount      Decimal @db.Decimal(14, 4)
+  id        String  @id @default(cuid())
+  receiptId String
+  poLineId  String
+  quantity  Decimal @db.Decimal(14, 4)
+  unitCost  Decimal @db.Decimal(14, 4)
+  amount    Decimal @db.Decimal(14, 4)
 
   receipt Receipt           @relation(fields: [receiptId], references: [id], onDelete: Cascade)
   poLine  PurchaseOrderLine @relation(fields: [poLineId], references: [id])
@@ -672,16 +745,16 @@ enum BillStatus {
 }
 
 model Bill {
-  id       String @id @default(cuid())
-  billNo   String // vendor's invoice number
-  vendorId String
-  poId     String?
+  id        String     @id @default(cuid())
+  billNo    String // vendor's invoice number
+  vendorId  String
+  poId      String?
   receiptId String?
-  billDate DateTime @default(now())
-  dueDate  DateTime?
-  termsId  String?
-  status   BillStatus @default(OPEN)
-  memo     String?
+  billDate  DateTime   @default(now())
+  dueDate   DateTime?
+  termsId   String?
+  status    BillStatus @default(OPEN)
+  memo      String?
 
   subtotal   Decimal @db.Decimal(14, 4)
   taxTotal   Decimal @default(0) @db.Decimal(14, 4)
@@ -692,13 +765,16 @@ model Bill {
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
 
-  vendor   Vendor         @relation(fields: [vendorId], references: [id])
-  po       PurchaseOrder? @relation(fields: [poId], references: [id])
-  receipt  Receipt?       @relation(fields: [receiptId], references: [id])
-  terms    Terms?         @relation(fields: [termsId], references: [id])
-  lines    BillLine[]
-  payments BillPaymentApplication[]
-  journalEntries JournalEntry[]
+  vendor                   Vendor                    @relation(fields: [vendorId], references: [id])
+  po                       PurchaseOrder?            @relation(fields: [poId], references: [id])
+  receipt                  Receipt?                  @relation(fields: [receiptId], references: [id])
+  terms                    Terms?                    @relation(fields: [termsId], references: [id])
+  lines                    BillLine[]
+  payments                 BillPaymentApplication[]
+  journalEntries           JournalEntry[]
+  chequeLines              ChequeLine[]
+  vendorCredits            VendorCredit[]
+  vendorCreditApplications VendorCreditApplication[]
 
   @@unique([vendorId, billNo])
   @@index([status])
@@ -757,29 +833,38 @@ enum AccountSubType {
 }
 
 model Account {
-  id       String      @id @default(cuid())
-  number   String      @unique // "1200"
-  name     String
-  type     AccountType
-  subType  AccountSubType @default(OTHER)
-  parentId String?
+  id          String         @id @default(cuid())
+  number      String         @unique // "1200"
+  name        String
+  type        AccountType
+  subType     AccountSubType @default(OTHER)
+  parentId    String?
   description String?
-  isActive Boolean     @default(true)
+  isActive    Boolean        @default(true)
   // Running balance, maintained transactionally alongside JournalLine writes.
-  balance  Decimal     @default(0) @db.Decimal(14, 4)
+  balance     Decimal        @default(0) @db.Decimal(14, 4)
   // true for system accounts the posting engine depends on (A/R, Inventory,
   // Sales Tax Payable). Blocks deletion.
-  isSystem Boolean     @default(false)
-  createdAt DateTime   @default(now())
+  isSystem    Boolean        @default(false)
+  createdAt   DateTime       @default(now())
 
   parent   Account?  @relation("AccountTree", fields: [parentId], references: [id])
   children Account[] @relation("AccountTree")
 
-  journalLines JournalLine[]
-  billLines    BillLine[]
-  itemIncome    Product[] @relation("ItemIncome")
-  itemCogs      Product[] @relation("ItemCogs")
-  itemInventory Product[] @relation("ItemInventory")
+  journalLines      JournalLine[]
+  billLines         BillLine[]
+  itemIncome        Product[]          @relation("ItemIncome")
+  itemCogs          Product[]          @relation("ItemCogs")
+  itemInventory     Product[]          @relation("ItemInventory")
+  bankAccounts      BankAccount[]      @relation("BankAccountGl")
+  chequeLines       ChequeLine[]       @relation("ChequeLineAccount")
+  vendorCreditLines VendorCreditLine[] @relation("VendorCreditLineAccount")
+  deposits          Deposit[]          @relation("DepositBankAccount")
+  taxComponents     TaxComponent[]     @relation("TaxComponentAccount")
+  documentTaxLines  DocumentTaxLine[]  @relation("DocumentTaxLineAccount")
+  assetCostOf       FixedAsset[]       @relation("AssetCostAccount")
+  assetAccumOf      FixedAsset[]       @relation("AssetAccumAccount")
+  assetExpenseOf    FixedAsset[]       @relation("AssetExpenseAccount")
 
   @@index([type])
   @@map("accounts")
@@ -793,33 +878,72 @@ enum JournalSource {
   BILL_PAYMENT
   INVENTORY_RECEIPT
   INVENTORY_ADJUSTMENT
+  CHEQUE
+  CHEQUE_VOID
+  CREDIT_MEMO
+  CREDIT_MEMO_VOID
+  VENDOR_CREDIT
+  VENDOR_CREDIT_VOID
+  DEPOSIT
+  DEPOSIT_VOID
+  PAYROLL_ACCRUAL
+  /// A fee or interest line discovered on a bank statement while
+  /// reconciling. Named separately so the GL says where it came from.
+  BANK_ADJUSTMENT
+  /// The starting position of the books: inventory on hand against owner's
+  /// capital, before any document in this system exists. It is the one
+  /// posting that legitimately establishes a control account's balance by
+  /// hand, because there is no subledger yet to derive it from — which is
+  /// exactly why it is NOT a MANUAL entry. Keeping the two apart lets the
+  /// general journal refuse control accounts without an exception, and lets
+  /// the integrity checks scan manual entries without one.
+  OPENING_BALANCE
+  /// The monthly depreciation run, computed from the fixed asset register
+  /// rather than typed. Separate from MANUAL so the register's postings can
+  /// be told apart from an accountant's hand adjustment to the same
+  /// accounts — which is the difference between a figure that is derived
+  /// and a figure that is asserted.
+  DEPRECIATION
+  /// Removing an asset from the books: its cost and its accumulated
+  /// depreciation both come off, and whatever is left against the proceeds
+  /// is the gain or loss.
+  ASSET_DISPOSAL
+  /// Posted by hand through the General Journal: depreciation, an accrual,
+  /// a correction. The only posting in the system with no document behind
+  /// it, and the only one forbidden from touching a derived control account.
   MANUAL
 }
 
 // Double-entry header. Invariant enforced in src/lib/ledger.ts:
 // SUM(debit) == SUM(credit) for every entry, checked before commit.
 model JournalEntry {
-  id          String        @id @default(cuid())
-  entryNo     String        @unique
-  entryDate   DateTime      @default(now())
-  source      JournalSource
-  memo        String?
-  referenceType String?
-  referenceId   String?
-  invoiceId   String?
-  billId      String?
+  id             String        @id @default(cuid())
+  entryNo        String        @unique
+  entryDate      DateTime      @default(now())
+  source         JournalSource
+  memo           String?
+  referenceType  String?
+  referenceId    String?
+  invoiceId      String?
+  creditMemoId   String?
+  creditMemo     CreditMemo?   @relation(fields: [creditMemoId], references: [id])
+  vendorCreditId String?
+  vendorCredit   VendorCredit? @relation(fields: [vendorCreditId], references: [id])
+  depositId      String?
+  deposit        Deposit?      @relation(fields: [depositId], references: [id])
+  billId         String?
   // Totals must be equal; stored for cheap trial-balance verification.
-  totalDebit  Decimal @db.Decimal(14, 4)
-  totalCredit Decimal @db.Decimal(14, 4)
-  isReversal  Boolean @default(false)
-  reversesId  String?
-  createdById String
-  createdAt   DateTime @default(now())
+  totalDebit     Decimal       @db.Decimal(14, 4)
+  totalCredit    Decimal       @db.Decimal(14, 4)
+  isReversal     Boolean       @default(false)
+  reversesId     String?
+  createdById    String
+  createdAt      DateTime      @default(now())
 
   lines     JournalLine[]
-  invoice   Invoice?  @relation(fields: [invoiceId], references: [id])
-  bill      Bill?     @relation(fields: [billId], references: [id])
-  createdBy User      @relation(fields: [createdById], references: [id])
+  invoice   Invoice?      @relation(fields: [invoiceId], references: [id])
+  bill      Bill?         @relation(fields: [billId], references: [id])
+  createdBy User          @relation(fields: [createdById], references: [id])
 
   @@index([entryDate])
   @@index([source])
@@ -828,19 +952,21 @@ model JournalEntry {
 }
 
 model JournalLine {
-  id        String  @id @default(cuid())
-  entryId   String
-  lineNo    Int
-  accountId String
-  debit     Decimal @default(0) @db.Decimal(14, 4)
-  credit    Decimal @default(0) @db.Decimal(14, 4)
-  memo      String?
+  id         String  @id @default(cuid())
+  entryId    String
+  lineNo     Int
+  accountId  String
+  debit      Decimal @default(0) @db.Decimal(14, 4)
+  credit     Decimal @default(0) @db.Decimal(14, 4)
+  memo       String?
   // Who this line is "for" — drives A/R and A/P aging without extra tables.
   customerId String?
   vendorId   String?
 
-  entry   JournalEntry @relation(fields: [entryId], references: [id], onDelete: Cascade)
-  account Account      @relation(fields: [accountId], references: [id])
+  entry     JournalEntry        @relation(fields: [entryId], references: [id], onDelete: Cascade)
+  account   Account             @relation(fields: [accountId], references: [id])
+  /// Set once this line has been ticked off against a bank statement.
+  clearedOn ReconciliationItem?
 
   @@unique([entryId, lineNo])
   @@index([accountId])
@@ -859,21 +985,25 @@ enum PaymentMethod {
 }
 
 model CustomerPayment {
-  id          String        @id @default(cuid())
-  paymentNo   String        @unique
-  customerId  String
-  paymentDate DateTime      @default(now())
-  method      PaymentMethod @default(CHECK)
-  referenceNo String?       // check number
-  amount      Decimal       @db.Decimal(14, 4)
-  unapplied   Decimal       @default(0) @db.Decimal(14, 4)
+  id               String        @id @default(cuid())
+  paymentNo        String        @unique
+  customerId       String
+  paymentDate      DateTime      @default(now())
+  method           PaymentMethod @default(CHECK)
+  referenceNo      String? // check number
+  amount           Decimal       @db.Decimal(14, 4)
+  unapplied        Decimal       @default(0) @db.Decimal(14, 4)
   depositAccountId String?
-  memo        String?
-  createdById String?
-  createdAt   DateTime      @default(now())
+  memo             String?
+  createdById      String?
+  createdAt        DateTime      @default(now())
+
+  /// Set once this payment has been taken to the bank on a deposit slip.
+  depositId String?
 
   customer     Customer             @relation(fields: [customerId], references: [id])
   createdBy    User?                @relation("CustomerPaymentCreatedBy", fields: [createdById], references: [id])
+  deposit      Deposit?             @relation(fields: [depositId], references: [id])
   applications PaymentApplication[]
 
   @@index([customerId])
@@ -894,20 +1024,21 @@ model PaymentApplication {
 }
 
 model BillPayment {
-  id          String        @id @default(cuid())
-  paymentNo   String        @unique
-  vendorId    String
-  paymentDate DateTime      @default(now())
-  method      PaymentMethod @default(CHECK)
-  referenceNo String?
-  amount      Decimal       @db.Decimal(14, 4)
+  id            String        @id @default(cuid())
+  paymentNo     String        @unique
+  vendorId      String
+  paymentDate   DateTime      @default(now())
+  method        PaymentMethod @default(CHECK)
+  referenceNo   String?
+  amount        Decimal       @db.Decimal(14, 4)
   bankAccountId String?
-  memo        String?
-  createdById String?
-  createdAt   DateTime      @default(now())
+  memo          String?
+  createdById   String?
+  createdAt     DateTime      @default(now())
 
-  createdBy    User?                   @relation("BillPaymentCreatedBy", fields: [createdById], references: [id])
+  createdBy    User?                    @relation("BillPaymentCreatedBy", fields: [createdById], references: [id])
   applications BillPaymentApplication[]
+  cheque       Cheque?
 
   @@index([vendorId])
   @@map("bill_payments")
@@ -945,27 +1076,30 @@ enum AuditAction {
   EXPORT
   RECEIVE
   PAYMENT
+  PRINT
 }
 
-// Append-only. There is no update or delete path in the application for this
-// table; a Postgres trigger (see migration) raises on UPDATE/DELETE.
+// Append-only by convention: src/lib/audit.ts is the only writer and exposes
+// no update or delete. This is NOT enforced in the database — there is no
+// trigger refusing UPDATE or DELETE — so a role that reaches Postgres
+// directly can rewrite it. See "Database-level enforcement" in README.md.
 model AuditLog {
-  id        String      @id @default(cuid())
-  action    AuditAction
-  entity    String      // "Invoice", "Product", "User"
-  entityId  String?
-  userId    String?
+  id          String      @id @default(cuid())
+  action      AuditAction
+  entity      String // "Invoice", "Product", "User"
+  entityId    String?
+  userId      String?
   // Denormalized so the log survives user deletion and reads without a join.
-  userLabel String?
-  roleCode  String?
-  summary   String
+  userLabel   String?
+  roleCode    String?
+  summary     String
   // Field-level before/after for UPDATE actions.
-  changes   Json?
-  ipAddress String?
-  userAgent String?
+  changes     Json?
+  ipAddress   String?
+  userAgent   String?
   // Elevated severity for the compliance report: overrides, denials, voids.
-  isSensitive Boolean  @default(false)
-  createdAt DateTime   @default(now())
+  isSensitive Boolean     @default(false)
+  createdAt   DateTime    @default(now())
 
   user User? @relation(fields: [userId], references: [id])
 
@@ -980,21 +1114,21 @@ model AuditLog {
 // ─────────────────────────────────────────────────────────────── COMPANY/SEQ
 
 model CompanySettings {
-  id        String @id @default("default")
-  legalName String @default("Gill Truck Parts")
-  address1  String?
-  city      String?
-  state     String?
-  postalCode String?
-  phone     String?
-  email     String?
-  taxId     String?
-  fiscalYearStartMonth Int @default(1)
+  id                   String   @id @default("default")
+  legalName            String   @default("Gill Truck Parts")
+  address1             String?
+  city                 String?
+  state                String?
+  postalCode           String?
+  phone                String?
+  email                String?
+  taxId                String?
+  fiscalYearStartMonth Int      @default(1)
   // Hard switch: when false, no below-minimum sale is possible at all, even
   // with a manager code.
-  allowPriceOverride Boolean @default(true)
-  defaultTaxCodeId   String?
-  updatedAt DateTime @updatedAt
+  allowPriceOverride   Boolean  @default(true)
+  defaultTaxCodeId     String?
+  updatedAt            DateTime @updatedAt
 
   @@map("company_settings")
 }
@@ -1009,4 +1143,902 @@ model DocumentSequence {
   padding   Int    @default(5)
 
   @@map("document_sequences")
+}
+
+// ═══════════════════════════════════════════════════ BANKING / CHEQUES (CHQ)
+//
+// A cheque is a *settlement instrument*, never a source of truth for what is
+// owed. Everything it pays must already exist as a liability:
+//
+//   BILL     -> Accounts Payable        (created by Enter Bills)
+//   PAYROLL  -> Payroll Liabilities     (accrued by a payroll run)
+//   EXPENSE  -> an expense account      (a direct-to-expense disbursement,
+//                                        e.g. a reimbursement with no bill)
+//
+// Printing therefore always posts CR <bank> and debits whichever liability or
+// expense each stub line names. That keeps a cheque from ever inventing an
+// amount the books did not already know about.
+
+enum ChequePayeeType {
+  VENDOR
+  EMPLOYEE
+  /// A customer being paid back a credit sitting on their account. Needed
+  /// as its own type, not folded into OTHER, because the posting has to
+  /// debit 1200 Accounts Receivable FOR THAT CUSTOMER — an A/R line with no
+  /// customer against it is money the control account holds that no
+  /// statement will ever show.
+  CUSTOMER
+  OTHER
+}
+
+enum ChequeStatus {
+  DRAFT // editable, nothing posted, no money moved
+  PRINTED // posted to the GL and applied to its sources; immutable
+  VOID // reversed; the number stays burnt so it can never be reused
+}
+
+enum ChequeLineSource {
+  BILL
+  PAYROLL
+  /// Pays back an unapplied credit memo. The third of the three sources
+  /// that settle an existing document rather than creating a new cost:
+  /// BILL clears a payable, PAYROLL clears accrued pay, CREDIT_REFUND
+  /// clears a credit on a customer's account. All three debit a control
+  /// account, which is why none of them can be an EXPENSE line — the
+  /// cheque form's account picker deliberately excludes A/P, A/R and
+  /// Inventory, so there is no way to do this by hand.
+  CREDIT_REFUND
+  EXPENSE
+  MANUAL
+}
+
+enum PayrollStatus {
+  OPEN
+  PAID
+}
+
+/// A real-world bank account. The GL account it posts to is a separate thing
+/// from the printing details (institution name, MICR fields), so both live
+/// here and the chart of accounts stays clean.
+model BankAccount {
+  id        String @id @default(cuid())
+  name      String @unique // "TD Operating (CAD)"
+  accountId String // GL account, must be subType BANK
+
+  institutionName    String?
+  institutionAddress String?
+  currency           String  @default("USD")
+
+  // MICR line. Stored as printed; no live banking integration reads these.
+  routingNumber String?
+  accountNumber String?
+
+  /// Next number this chequebook will hand out. Allocated under a row lock
+  /// inside the posting transaction, exactly like DocumentSequence.
+  nextChequeNumber Int     @default(1)
+  isActive         Boolean @default(true)
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  account         Account              @relation("BankAccountGl", fields: [accountId], references: [id])
+  cheques         Cheque[]
+  reconciliations BankReconciliation[]
+
+  @@map("bank_accounts")
+}
+
+/// Physical stationery layout. Offsets are millimetres and are applied as a
+/// print-time translation so a shop can nudge alignment without new code.
+model ChequeTemplate {
+  id        String  @id @default(cuid())
+  name      String  @unique // "Cheque + Stub (Standard)"
+  /// "CHEQUE_STUB" prints the voucher underneath; "CHEQUE_ONLY" omits it.
+  layout    String  @default("CHEQUE_STUB")
+  /// Where the cheque itself sits on the sheet: TOP | MIDDLE | BOTTOM.
+  position  String  @default("TOP")
+  offsetXmm Decimal @default(0) @db.Decimal(6, 2)
+  offsetYmm Decimal @default(0) @db.Decimal(6, 2)
+  isDefault Boolean @default(false)
+  isActive  Boolean @default(true)
+
+  cheques Cheque[]
+
+  @@map("cheque_templates")
+}
+
+model Cheque {
+  id            String @id @default(cuid())
+  /// Numeric so the chequebook can be ordered and gaps spotted.
+  chequeNumber  Int
+  bankAccountId String
+
+  payeeType      ChequePayeeType
+  vendorId       String?
+  /// Set when payeeType is CUSTOMER. Stamped onto the A/R journal line so
+  /// the refund appears on that customer's statement.
+  customerId     String?
+  employeeId     String?
+  otherPayeeName String?
+  /// What was actually printed on the TO THE ORDER OF line. Snapshotted so
+  /// renaming a vendor later never rewrites history.
+  payeeName      String
+
+  paymentDate         DateTime
+  amount              Decimal  @db.Decimal(14, 4)
+  /// Printed on the PAY line. Auto-generated unless the user overrode it.
+  amountInWords       String
+  amountInWordsManual Boolean  @default(false)
+
+  memo   String?
+  status ChequeStatus @default(DRAFT)
+
+  templateId String?
+
+  /// Set when the cheque settles vendor bills, so the vendor's payment
+  /// history and this cheque are the same event rather than two.
+  billPaymentId  String? @unique
+  journalEntryId String? @unique
+
+  printedAt   DateTime?
+  printedById String?
+  voidedAt    DateTime?
+  voidedById  String?
+  voidReason  String?
+
+  createdById String
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  bankAccount  BankAccount     @relation(fields: [bankAccountId], references: [id])
+  vendor       Vendor?         @relation("ChequeVendor", fields: [vendorId], references: [id])
+  employee     User?           @relation("ChequeEmployee", fields: [employeeId], references: [id])
+  template     ChequeTemplate? @relation(fields: [templateId], references: [id])
+  billPayment  BillPayment?    @relation(fields: [billPaymentId], references: [id])
+  createdBy    User            @relation("ChequeCreatedBy", fields: [createdById], references: [id])
+  printedBy    User?           @relation("ChequePrintedBy", fields: [printedById], references: [id])
+  voidedBy     User?           @relation("ChequeVoidedBy", fields: [voidedById], references: [id])
+  lines        ChequeLine[]
+  creditRefund CreditMemo?     @relation("CreditMemoRefund")
+  customer     Customer?       @relation("ChequeCustomer", fields: [customerId], references: [id])
+
+  /// The safeguard that matters most: one number per chequebook, enforced by
+  /// the database rather than by a check the application might skip.
+  @@unique([bankAccountId, chequeNumber])
+  @@index([status])
+  @@index([paymentDate])
+  @@map("cheques")
+}
+
+model ChequeLine {
+  id       String @id @default(cuid())
+  chequeId String
+  lineNo   Int
+
+  source      ChequeLineSource
+  lineDate    DateTime
+  description String
+
+  amount Decimal @default(0) @db.Decimal(14, 4)
+  tax    Decimal @default(0) @db.Decimal(14, 4)
+  total  Decimal @default(0) @db.Decimal(14, 4)
+
+  /// Exactly one of these is set, according to `source`.
+  billId       String?
+  payrollId    String?
+  /// The credit memo this line pays back, for a CREDIT_REFUND line.
+  creditMemoId String?
+  accountId    String?
+
+  cheque     Cheque        @relation(fields: [chequeId], references: [id], onDelete: Cascade)
+  bill       Bill?         @relation(fields: [billId], references: [id])
+  payroll    PayrollEntry? @relation(fields: [payrollId], references: [id])
+  account    Account?      @relation("ChequeLineAccount", fields: [accountId], references: [id])
+  creditMemo CreditMemo?   @relation("ChequeLineCreditMemo", fields: [creditMemoId], references: [id])
+
+  @@unique([chequeId, lineNo])
+  @@index([billId])
+  @@index([payrollId])
+  @@map("cheque_lines")
+}
+
+/// One employee's pay for one period. Accrued when created (DR wages,
+/// CR payroll liabilities) so that cutting the cheque is a pure settlement.
+/// Payroll *calculation* is out of scope; these rows are the payable.
+model PayrollEntry {
+  id          String   @id @default(cuid())
+  reference   String   @unique // "PR-2026-11-A"
+  employeeId  String
+  periodStart DateTime
+  periodEnd   DateTime
+  payDate     DateTime
+
+  grossPay   Decimal @db.Decimal(14, 4)
+  deductions Decimal @default(0) @db.Decimal(14, 4)
+  netPay     Decimal @db.Decimal(14, 4)
+  amountPaid Decimal @default(0) @db.Decimal(14, 4)
+  balanceDue Decimal @default(0) @db.Decimal(14, 4)
+
+  status PayrollStatus @default(OPEN)
+  memo   String?
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  employee User         @relation("PayrollEmployee", fields: [employeeId], references: [id])
+  lines    ChequeLine[]
+
+  @@index([employeeId])
+  @@index([status])
+  @@map("payroll_entries")
+}
+
+// ═══════════════════════════════════ RETURNS, CORES & WARRANTY (RTN) ═══
+//
+// Three workflows that all end in the same place — money going back to a
+// customer — and therefore share one instrument: the credit memo.
+//
+//   a part comes back       -> credit memo, stock restocked, COGS reversed
+//   a core comes back       -> credit memo line against the core deposit
+//   a warranty claim is won -> credit memo, and a vendor credit if the
+//                              supplier stands behind the part
+//
+// Building them on one document rather than three keeps A/R reconcilable:
+// every reduction of what a customer owes is a credit memo, full stop.
+
+enum CreditMemoStatus {
+  DRAFT // editable, nothing posted, no stock moved
+  OPEN // posted; credit sits on the customer's account
+  APPLIED // fully applied against invoices
+  REFUNDED // paid back in cash/cheque rather than applied
+  VOID
+}
+
+enum CreditReason {
+  RETURN // customer brought the part back
+  CORE_RETURN // the old rebuildable unit came back
+  WARRANTY // part failed under warranty
+  PRICE_ADJUSTMENT
+  BILLING_ERROR
+  GOODWILL
+  OTHER
+}
+
+enum CoreDepositStatus {
+  OUTSTANDING // customer owes us the old unit
+  RETURNED // came back, deposit credited
+  WAIVED // written off; the shop keeps the charge
+}
+
+enum WarrantyStatus {
+  OPEN
+  APPROVED
+  DENIED
+  CLOSED
+}
+
+enum WarrantyResolution {
+  PENDING
+  CREDIT // credit memo to the customer
+  REPLACEMENT // replacement part issued
+  REPAIR
+  DENIED
+}
+
+/// A customer credit note. The only way A/R goes down other than a payment.
+model CreditMemo {
+  id           String  @id @default(cuid())
+  creditMemoNo String  @unique
+  customerId   String
+  /// The invoice being credited, when the return can be traced to one.
+  /// Optional: a goodwill credit or an old part with no paperwork has none.
+  invoiceId    String?
+
+  creditDate DateTime         @default(now())
+  reason     CreditReason     @default(RETURN)
+  status     CreditMemoStatus @default(DRAFT)
+  memo       String?
+
+  subtotal         Decimal @db.Decimal(14, 4)
+  taxCodeId        String?
+  taxRate          Decimal @default(0) @db.Decimal(7, 6)
+  taxTotal         Decimal @default(0) @db.Decimal(14, 4)
+  total            Decimal @db.Decimal(14, 4)
+  /// How much of this credit has been used against invoices.
+  amountApplied    Decimal @default(0) @db.Decimal(14, 4)
+  /// Credit still available to apply or refund.
+  balanceRemaining Decimal @default(0) @db.Decimal(14, 4)
+  /// COGS put back when restocked lines returned to inventory.
+  costTotal        Decimal @default(0) @db.Decimal(14, 4)
+
+  /// Set when the credit was paid out rather than left on account.
+  refundedAt     DateTime?
+  refundChequeId String?   @unique
+
+  createdById String
+  postedAt    DateTime?
+  voidedAt    DateTime?
+  voidedById  String?
+  voidReason  String?
+  createdAt   DateTime  @default(now())
+  updatedAt   DateTime  @updatedAt
+
+  customer     Customer @relation(fields: [customerId], references: [id])
+  invoice      Invoice? @relation(fields: [invoiceId], references: [id])
+  taxCode      TaxCode? @relation(fields: [taxCodeId], references: [id])
+  createdBy    User     @relation("CreditMemoCreatedBy", fields: [createdById], references: [id])
+  voidedBy     User?    @relation("CreditMemoVoidedBy", fields: [voidedById], references: [id])
+  refundCheque Cheque?  @relation("CreditMemoRefund", fields: [refundChequeId], references: [id])
+
+  lines          CreditMemoLine[]
+  applications   CreditApplication[]
+  journalEntries JournalEntry[]
+  warrantyClaims WarrantyClaim[]
+  taxLines       DocumentTaxLine[]
+  refundLines    ChequeLine[]        @relation("ChequeLineCreditMemo")
+
+  @@index([customerId, creditDate])
+  @@index([status])
+  @@map("credit_memos")
+}
+
+model CreditMemoLine {
+  id           String @id @default(cuid())
+  creditMemoId String
+  lineNo       Int
+
+  productId     String?
+  isManual      Boolean  @default(false)
+  itemType      ItemType @default(INVENTORY)
+  sku           String?
+  description   String
+  quantity      Decimal  @db.Decimal(14, 4)
+  unitOfMeasure String   @default("EA")
+  rate          Decimal  @db.Decimal(14, 4)
+  amount        Decimal  @db.Decimal(14, 4)
+  isTaxable     Boolean  @default(true)
+
+  /// Does this line put stock back on the shelf? A part returned in
+  /// saleable condition does; one scrapped for warranty does not, and the
+  /// difference is the whole reason this is a per-line flag rather than a
+  /// property of the memo.
+  restock    Boolean @default(true)
+  unitCost   Decimal @default(0) @db.Decimal(14, 4)
+  costAmount Decimal @default(0) @db.Decimal(14, 4)
+
+  /// Traceability back to what was sold.
+  originalInvoiceLineId String?
+  /// Set when this line credits a core deposit rather than a part.
+  coreDepositId         String?
+
+  creditMemo  CreditMemo   @relation(fields: [creditMemoId], references: [id], onDelete: Cascade)
+  product     Product?     @relation(fields: [productId], references: [id])
+  coreDeposit CoreDeposit? @relation(fields: [coreDepositId], references: [id])
+
+  @@unique([creditMemoId, lineNo])
+  @@index([productId])
+  @@map("credit_memo_lines")
+}
+
+/// Credit applied against an invoice. Mirrors PaymentApplication so A/R
+/// reconciles the same way whether the reduction came from cash or a credit.
+model CreditApplication {
+  id           String   @id @default(cuid())
+  creditMemoId String
+  invoiceId    String
+  amount       Decimal  @db.Decimal(14, 4)
+  appliedAt    DateTime @default(now())
+  appliedById  String?
+
+  creditMemo CreditMemo @relation(fields: [creditMemoId], references: [id], onDelete: Cascade)
+  invoice    Invoice    @relation(fields: [invoiceId], references: [id])
+  appliedBy  User?      @relation("CreditAppliedBy", fields: [appliedById], references: [id])
+
+  @@unique([creditMemoId, invoiceId])
+  @@map("credit_applications")
+}
+
+/// One outstanding core deposit: a rebuildable unit the customer still owes.
+///
+/// Written when an invoice bills a core charge, decremented when the old
+/// unit comes back. The register exists so "who owes us cores" is a query
+/// rather than an archaeology exercise across invoices and credit memos.
+model CoreDeposit {
+  id            String @id @default(cuid())
+  customerId    String
+  productId     String
+  invoiceId     String
+  invoiceLineId String
+
+  chargedAt DateTime  @default(now())
+  /// Cores not returned by this date are usually written off. Advisory.
+  dueBy     DateTime?
+
+  quantity         Decimal @db.Decimal(14, 4)
+  unitCharge       Decimal @db.Decimal(14, 4)
+  totalCharge      Decimal @db.Decimal(14, 4)
+  quantityReturned Decimal @default(0) @db.Decimal(14, 4)
+  amountCredited   Decimal @default(0) @db.Decimal(14, 4)
+
+  status      CoreDepositStatus @default(OUTSTANDING)
+  waivedAt    DateTime?
+  waivedById  String?
+  waiveReason String?
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  customer Customer         @relation(fields: [customerId], references: [id])
+  product  Product          @relation(fields: [productId], references: [id])
+  invoice  Invoice          @relation(fields: [invoiceId], references: [id])
+  waivedBy User?            @relation("CoreWaivedBy", fields: [waivedById], references: [id])
+  lines    CreditMemoLine[]
+
+  @@index([customerId, status])
+  @@index([status])
+  @@map("core_deposits")
+}
+
+/// A warranty claim against a part this shop sold.
+model WarrantyClaim {
+  id      String @id @default(cuid())
+  claimNo String @unique
+
+  customerId    String
+  invoiceId     String
+  invoiceLineId String
+  productId     String
+
+  serialNumber    String?
+  failureDate     DateTime?
+  claimDate       DateTime  @default(now())
+  /// Odometer or hours at failure — what a vendor asks for first.
+  metersAtFailure String?
+  complaint       String
+  diagnosis       String?
+
+  status     WarrantyStatus     @default(OPEN)
+  resolution WarrantyResolution @default(PENDING)
+
+  /// The customer side of the outcome.
+  creditMemoId String?
+
+  /// The supplier side: what we claimed back, and whether it arrived.
+  vendorId             String?
+  vendorClaimRef       String?
+  vendorCreditExpected Decimal @default(0) @db.Decimal(14, 4)
+  vendorCreditId       String?
+
+  approvedById String?
+  approvedAt   DateTime?
+  closedAt     DateTime?
+  denyReason   String?
+
+  createdById String
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  customer   Customer    @relation(fields: [customerId], references: [id])
+  invoice    Invoice     @relation(fields: [invoiceId], references: [id])
+  product    Product     @relation(fields: [productId], references: [id])
+  vendor     Vendor?     @relation("WarrantyVendor", fields: [vendorId], references: [id])
+  creditMemo CreditMemo? @relation(fields: [creditMemoId], references: [id])
+  createdBy  User        @relation("WarrantyCreatedBy", fields: [createdById], references: [id])
+  approvedBy User?       @relation("WarrantyApprovedBy", fields: [approvedById], references: [id])
+
+  @@index([customerId])
+  @@index([status])
+  @@index([productId])
+  @@map("warranty_claims")
+}
+
+// ═════════════════════════ VENDOR CREDITS & DEPOSITS (VCR / DEP) ═══
+//
+// The two halves that were missing from the money loop:
+//
+//   a vendor credit   is the supplier's side of a return or a warranty
+//                     recovery — it reduces Accounts Payable the way a
+//                     customer credit memo reduces Accounts Receivable
+//   a deposit         batches the day's takings into the single line the
+//                     bank statement will actually show
+
+enum VendorCreditStatus {
+  DRAFT
+  OPEN
+  APPLIED
+  VOID
+}
+
+enum VendorCreditReason {
+  RETURN_TO_VENDOR
+  WARRANTY_RECOVERY
+  OVERBILLED
+  SHORT_SHIPPED
+  REBATE
+  OTHER
+}
+
+enum DepositStatus {
+  DRAFT
+  POSTED
+  VOID
+}
+
+/// A credit from a supplier. Mirrors CreditMemo on the payables side.
+model VendorCredit {
+  id       String  @id @default(cuid())
+  creditNo String  @unique
+  vendorId String
+  /// The bill it relates to, when it can be traced to one.
+  billId   String?
+
+  creditDate DateTime           @default(now())
+  reason     VendorCreditReason @default(RETURN_TO_VENDOR)
+  status     VendorCreditStatus @default(DRAFT)
+  memo       String?
+
+  subtotal         Decimal @db.Decimal(14, 4)
+  taxTotal         Decimal @default(0) @db.Decimal(14, 4)
+  total            Decimal @db.Decimal(14, 4)
+  amountApplied    Decimal @default(0) @db.Decimal(14, 4)
+  balanceRemaining Decimal @default(0) @db.Decimal(14, 4)
+
+  /// Set when this credit is a supplier honouring a warranty claim.
+  warrantyClaimId String? @unique
+
+  createdById String
+  postedAt    DateTime?
+  voidedAt    DateTime?
+  voidedById  String?
+  voidReason  String?
+  createdAt   DateTime  @default(now())
+  updatedAt   DateTime  @updatedAt
+
+  vendor    Vendor @relation(fields: [vendorId], references: [id])
+  bill      Bill?  @relation(fields: [billId], references: [id])
+  createdBy User   @relation("VendorCreditCreatedBy", fields: [createdById], references: [id])
+  voidedBy  User?  @relation("VendorCreditVoidedBy", fields: [voidedById], references: [id])
+
+  lines          VendorCreditLine[]
+  applications   VendorCreditApplication[]
+  journalEntries JournalEntry[]
+
+  @@index([vendorId, creditDate])
+  @@index([status])
+  @@map("vendor_credits")
+}
+
+model VendorCreditLine {
+  id             String @id @default(cuid())
+  vendorCreditId String
+  lineNo         Int
+
+  productId   String?
+  /// For a credit that is not a part coming off the shelf — an overbill,
+  /// a rebate — the expense or asset account it reverses.
+  accountId   String?
+  description String
+  quantity    Decimal @default(1) @db.Decimal(14, 4)
+  unitCost    Decimal @db.Decimal(14, 4)
+  amount      Decimal @db.Decimal(14, 4)
+
+  /// Does the part physically go back to the supplier? If so stock comes
+  /// off the shelf and inventory is credited; if not (a billing
+  /// correction) the credit reverses an expense instead.
+  returnsStock Boolean @default(true)
+
+  vendorCredit VendorCredit @relation(fields: [vendorCreditId], references: [id], onDelete: Cascade)
+  product      Product?     @relation(fields: [productId], references: [id])
+  account      Account?     @relation("VendorCreditLineAccount", fields: [accountId], references: [id])
+
+  @@unique([vendorCreditId, lineNo])
+  @@map("vendor_credit_lines")
+}
+
+model VendorCreditApplication {
+  id             String   @id @default(cuid())
+  vendorCreditId String
+  billId         String
+  amount         Decimal  @db.Decimal(14, 4)
+  appliedAt      DateTime @default(now())
+  appliedById    String?
+
+  vendorCredit VendorCredit @relation(fields: [vendorCreditId], references: [id], onDelete: Cascade)
+  bill         Bill         @relation(fields: [billId], references: [id])
+  appliedBy    User?        @relation("VendorCreditAppliedBy", fields: [appliedById], references: [id])
+
+  @@unique([vendorCreditId, billId])
+  @@map("vendor_credit_applications")
+}
+
+/// One trip to the bank. Batches undeposited payments into the single
+/// line the statement will show, which is what makes reconciliation
+/// possible — a statement line of 4,310.00 cannot be matched against
+/// eleven separate customer payments.
+model Deposit {
+  id        String @id @default(cuid())
+  depositNo String @unique
+  /// The GL bank account the money lands in.
+  accountId String
+
+  depositDate DateTime      @default(now())
+  memo        String?
+  total       Decimal       @db.Decimal(14, 4)
+  status      DepositStatus @default(DRAFT)
+
+  createdById String
+  postedAt    DateTime?
+  voidedAt    DateTime?
+  voidedById  String?
+  voidReason  String?
+  createdAt   DateTime  @default(now())
+  updatedAt   DateTime  @updatedAt
+
+  account   Account @relation("DepositBankAccount", fields: [accountId], references: [id])
+  createdBy User    @relation("DepositCreatedBy", fields: [createdById], references: [id])
+  voidedBy  User?   @relation("DepositVoidedBy", fields: [voidedById], references: [id])
+
+  payments       CustomerPayment[]
+  journalEntries JournalEntry[]
+
+  @@index([status])
+  @@map("deposits")
+}
+
+// ══════════════════════════ MULTI-JURISDICTION SALES TAX (TAX) ═══
+//
+// A single rate per code answers "how much tax did we charge". It cannot
+// answer "how much do we owe California, and how much do we owe Fresno
+// County" — which is the only question that matters when the return is
+// due, because each authority is filed with and paid separately.
+//
+// So a tax code becomes a GROUP of components. The code keeps its own
+// `rate` (the sum) so every existing invoice, report and snapshot still
+// reads correctly; the components sit underneath and drive the split.
+
+/// One authority's slice of a tax code: state, county, district.
+model TaxComponent {
+  id        String @id @default(cuid())
+  taxCodeId String
+
+  name      String // "California State"
+  authority String // who the return is filed with
+  rate      Decimal @db.Decimal(7, 6)
+  /// Liability account for this authority. Without one the component
+  /// falls back to 2200 Sales Tax Payable, which is correct but makes
+  /// the return a manual job again.
+  accountId String?
+  sortOrder Int     @default(0)
+  isActive  Boolean @default(true)
+
+  taxCode TaxCode  @relation(fields: [taxCodeId], references: [id], onDelete: Cascade)
+  account Account? @relation("TaxComponentAccount", fields: [accountId], references: [id])
+
+  @@unique([taxCodeId, name])
+  @@index([taxCodeId])
+  @@map("tax_components")
+}
+
+/// What a single document actually charged, per authority.
+///
+/// Snapshotted. A rate change next quarter must not rewrite what was
+/// charged last quarter, and a return filed from live rates rather than
+/// from the documents is a return that cannot be reconciled.
+model DocumentTaxLine {
+  id String @id @default(cuid())
+
+  invoiceId    String?
+  creditMemoId String?
+
+  name        String
+  authority   String
+  rate        Decimal @db.Decimal(7, 6)
+  taxableBase Decimal @db.Decimal(14, 4)
+  amount      Decimal @db.Decimal(14, 4)
+  accountId   String?
+
+  createdAt DateTime @default(now())
+
+  invoice    Invoice?    @relation(fields: [invoiceId], references: [id], onDelete: Cascade)
+  creditMemo CreditMemo? @relation(fields: [creditMemoId], references: [id], onDelete: Cascade)
+  account    Account?    @relation("DocumentTaxLineAccount", fields: [accountId], references: [id])
+
+  @@index([invoiceId])
+  @@index([creditMemoId])
+  @@map("document_tax_lines")
+}
+
+// ──────────────────────────────────────────────── BANK RECONCILIATION
+
+enum ReconciliationStatus {
+  IN_PROGRESS
+  COMPLETED
+}
+
+/// The chequebook proved against the bank's own statement.
+///
+/// This is the control that catches what nothing else can: a cheque the
+/// bank never saw, a deposit that never landed, a fee nobody recorded.
+/// It POSTS NOTHING of its own — a reconciliation that posts entries to
+/// make itself balance is a reconciliation that hides the error it exists
+/// to find. The one exception is a charge or interest line discovered ON
+/// the statement, which is a real transaction the shop had not yet
+/// recorded, and which posts a real journal entry like anything else.
+model BankReconciliation {
+  id            String @id @default(cuid())
+  bankAccountId String
+
+  statementDate    DateTime
+  /// Closing balance exactly as the bank states it.
+  statementBalance Decimal  @db.Decimal(14, 4)
+  /// Where the last COMPLETED reconciliation on this account finished.
+  /// Chained rather than typed, so the starting point of each month is
+  /// the proven end of the last one and history cannot be restated.
+  openingBalance   Decimal  @db.Decimal(14, 4)
+  /// Net of the lines ticked, recorded when the reconciliation completes.
+  clearedAmount    Decimal  @default(0) @db.Decimal(14, 4)
+
+  status ReconciliationStatus @default(IN_PROGRESS)
+  notes  String?
+
+  completedAt   DateTime?
+  completedById String?
+  createdById   String
+  createdAt     DateTime  @default(now())
+  updatedAt     DateTime  @updatedAt
+
+  bankAccount BankAccount          @relation(fields: [bankAccountId], references: [id])
+  createdBy   User                 @relation("ReconciliationCreatedBy", fields: [createdById], references: [id])
+  completedBy User?                @relation("ReconciliationCompletedBy", fields: [completedById], references: [id])
+  items       ReconciliationItem[]
+
+  @@index([bankAccountId, statementDate])
+  @@index([status])
+  @@map("bank_reconciliations")
+}
+
+/// One line ticked off as having cleared the bank.
+///
+/// `journalLineId` is unique ACROSS ALL reconciliations, not just within
+/// one. That single constraint is what makes double-clearing impossible:
+/// a cheque cannot be used to explain January's statement and February's.
+model ReconciliationItem {
+  id               String   @id @default(cuid())
+  reconciliationId String
+  journalLineId    String   @unique
+  /// The date the bank shows it clearing, which is rarely the date it
+  /// was written.
+  clearedDate      DateTime
+  createdAt        DateTime @default(now())
+
+  reconciliation BankReconciliation @relation(fields: [reconciliationId], references: [id], onDelete: Cascade)
+  journalLine    JournalLine        @relation(fields: [journalLineId], references: [id])
+
+  @@index([reconciliationId])
+  @@map("reconciliation_items")
+}
+
+// ──────────────────────────────────────────────────── PERIOD CLOSE
+
+/// A closing date, and the history of how it moved.
+///
+/// The control this implements is simple and absolute: nothing may be
+/// posted on or before the closing date. It is what stops an invoice
+/// being back-dated into a quarter whose sales-tax return has been filed,
+/// or into a month whose bank statement has been proved — both of which
+/// silently invalidate work that has already been signed off and sent to
+/// someone outside the business.
+///
+/// Append-only. Moving the date is a new row, including moving it BACK,
+/// which is the dangerous direction and is flagged and logged as such.
+/// Keeping the history means "who reopened March, and why" is answerable,
+/// which a single mutable date on a settings row could never answer.
+model PeriodClose {
+  id String @id @default(cuid())
+
+  /// Nothing may be posted on or before this date. The latest row wins,
+  /// and NULL means nothing is refused — which is how "reopen everything"
+  /// is recorded. The first attempt used a magic date at the epoch to
+  /// keep the column non-null; the screen then cheerfully reported the
+  /// books as closed through 1970, which is what a sentinel value always
+  /// does eventually.
+  closedThrough   DateTime?
+  /// What the closing date was before this row, so the log reads as a
+  /// history rather than a set of disconnected assertions.
+  previousThrough DateTime?
+  /// True when this row moved the date BACKWARDS, reopening a period that
+  /// had been closed.
+  isReopen        Boolean   @default(false)
+  reason          String?
+
+  closedById String
+  createdAt  DateTime @default(now())
+
+  closedBy User @relation(fields: [closedById], references: [id])
+
+  @@index([createdAt])
+  @@map("period_closes")
+}
+
+/**
+ * ──────────────────────────────────────────────────────── FIXED ASSETS
+ */
+
+enum AssetStatus {
+  ACTIVE
+  /// Nothing left to depreciate; still owned and still on the books.
+  FULLY_DEPRECIATED
+  DISPOSED
+}
+
+/// A thing the shop owns and writes down over time: a hoist, a parts van,
+/// a diagnostic rig. The register exists so the monthly depreciation entry
+/// is COMPUTED rather than remembered — before it, the General Journal
+/// could post the entry and nothing could say what the entry should be.
+model FixedAsset {
+  id               String @id @default(cuid())
+  assetNo          String @unique
+  description      String
+  /// Where the cost sits: 1500 Shop Equipment, 1510 Delivery Vehicles.
+  assetAccountId   String
+  /// The contra-asset the write-down accumulates in: 1520.
+  accumAccountId   String
+  /// Where the monthly charge is expensed: 6600.
+  expenseAccountId String
+
+  cost         Decimal  @db.Decimal(14, 4)
+  salvageValue Decimal  @default(0) @db.Decimal(14, 4)
+  lifeMonths   Int
+  inServiceOn  DateTime
+
+  /// Maintained alongside every DepreciationPosting write, the same way
+  /// Account.balance is maintained alongside journal lines — and checked
+  /// against the postings by `npm run verify` for the same reason.
+  accumulated Decimal @default(0) @db.Decimal(14, 4)
+
+  status           AssetStatus @default(ACTIVE)
+  disposedOn       DateTime?
+  disposalProceeds Decimal?    @db.Decimal(14, 4)
+  disposalEntryId  String?
+  notes            String?
+
+  createdAt   DateTime @default(now())
+  createdById String?
+
+  assetAccount   Account @relation("AssetCostAccount", fields: [assetAccountId], references: [id])
+  accumAccount   Account @relation("AssetAccumAccount", fields: [accumAccountId], references: [id])
+  expenseAccount Account @relation("AssetExpenseAccount", fields: [expenseAccountId], references: [id])
+  createdBy      User?   @relation("FixedAssetCreatedBy", fields: [createdById], references: [id])
+
+  postings DepreciationPosting[]
+
+  @@index([status])
+  @@map("fixed_assets")
+}
+
+/// One month of depreciation on one asset.
+///
+/// `@@unique([assetId, periodKey])` is the control that matters: posting a
+/// month twice doubles the charge, and the trial balance would still
+/// balance afterwards. The database refuses it rather than the application
+/// remembering to check — the same reason ReconciliationItem.journalLineId
+/// is unique across every reconciliation.
+model DepreciationPosting {
+  id        String   @id @default(cuid())
+  assetId   String
+  /// YYYY-MM. The month the charge covers, not the day it was posted.
+  periodKey String
+  amount    Decimal  @db.Decimal(14, 4)
+  entryDate DateTime
+
+  journalEntryId String?
+  createdAt      DateTime @default(now())
+  createdById    String?
+
+  asset     FixedAsset @relation(fields: [assetId], references: [id], onDelete: Cascade)
+  createdBy User?      @relation("DepreciationCreatedBy", fields: [createdById], references: [id])
+
+  @@unique([assetId, periodKey])
+  @@index([periodKey])
+  @@map("depreciation_postings")
 }

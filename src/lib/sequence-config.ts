@@ -17,7 +17,12 @@ export type SequenceKey =
   | "CUSTOMER_PAYMENT"
   | "BILL_PAYMENT"
   | "CUSTOMER"
-  | "VENDOR";
+  | "VENDOR"
+  | "CREDIT_MEMO"
+  | "WARRANTY"
+  | "VENDOR_CREDIT"
+  | "DEPOSIT"
+  | "FIXED_ASSET";
 
 export interface SequenceDefault {
   prefix: string;
@@ -33,8 +38,13 @@ export const SEQUENCE_DEFAULTS: Record<SequenceKey, SequenceDefault> = {
   RECEIPT: { prefix: "RCT-", padding: 5, start: 1 },
   BILL: { prefix: "BILL-", padding: 5, start: 1 },
   JOURNAL: { prefix: "JE-", padding: 6, start: 1 },
+  FIXED_ASSET: { prefix: "FA-", padding: 4, start: 1 },
   CUSTOMER_PAYMENT: { prefix: "PMT-", padding: 5, start: 1 },
   BILL_PAYMENT: { prefix: "CHK-", padding: 5, start: 1 },
+  CREDIT_MEMO: { prefix: "CM-", padding: 5, start: 1 },
+  WARRANTY: { prefix: "WC-", padding: 5, start: 1 },
+  VENDOR_CREDIT: { prefix: "VC-", padding: 5, start: 1 },
+  DEPOSIT: { prefix: "DEP-", padding: 5, start: 1 },
   CUSTOMER: { prefix: "C", padding: 4, start: 1001 },
   VENDOR: { prefix: "V", padding: 4, start: 101 },
 };

@@ -3,6 +3,7 @@ import { redirect } from "next/navigation";
 import { getCurrentUser } from "@/lib/auth";
 import { QbWindow, QbBanner, QbButton, QbFieldset } from "@/components/qb/Ui";
 
+import { IconDoc } from "@/components/qb/icons";
 /**
  * Catch-all for dashboard routes that are designed but not yet built.
  *
@@ -46,12 +47,12 @@ export default async function NotBuiltYetPage({
   const path = "/dashboard/" + slug.join("/");
 
   return (
-    <QbWindow
+    <QbWindow icon={<IconDoc />}
       title="Screen Not Found"
       subtitle={"\u2014 " + path}
       toolbar={
         <Link href="/dashboard">
-          <QbButton size="sm">Home</QbButton>
+          <QbButton variant="onTitle" size="sm">Home</QbButton>
         </Link>
       }
       bodyClassName="bg-qb-chrome"

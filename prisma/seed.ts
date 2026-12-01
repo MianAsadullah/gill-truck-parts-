@@ -9,9 +9,7 @@
  * Run:  npm run db:push && npm run db:seed
  */
 
-import "dotenv/config";
 import { PrismaClient, type AccountType, type AccountSubType } from "@prisma/client";
-import { PrismaPg } from "@prisma/adapter-pg";
 import bcrypt from "bcryptjs";
 import {
   PERMISSION_CATALOG,
@@ -21,13 +19,10 @@ import {
   type RoleCodeName,
 } from "../src/lib/permissions";
 import { SEQUENCE_DEFAULTS } from "../src/lib/sequence-config";
+import { isEngineAccount } from "../src/lib/coa-rules";
 import { normalizePartNumber } from "../src/lib/part-number";
 
-const connectionString = process.env.DATABASE_URL;
-if (!connectionString) throw new Error("DATABASE_URL is not set");
-
-const adapter = new PrismaPg({ connectionString });
-const prisma = new PrismaClient({ adapter });
+const prisma = new PrismaClient();
 
 const DEMO_PASSWORD = "parts123";
 const BCRYPT_ROUNDS = 10;
@@ -45,6 +40,12 @@ interface AccountSeed {
 const ACCOUNTS: AccountSeed[] = [
   { number: "1000", name: "Operating Checking", type: "ASSET", subType: "BANK", isSystem: true },
   { number: "1010", name: "Counter Cash Drawer", type: "ASSET", subType: "BANK" },
+  // Each chequebook needs its OWN GL account. Two chequebooks sharing one
+  // account cannot be reconciled independently — their movements commingle
+  // in the ledger, so proving one statement would use the other's
+  // transactions. The reconciliation screen is what made this obvious.
+  { number: "1020", name: "Payroll Checking", type: "ASSET", subType: "BANK" },
+  { number: "1100", name: "Undeposited Funds", type: "ASSET", subType: "OTHER_CURRENT_ASSET", isSystem: true },
   { number: "1200", name: "Accounts Receivable", type: "ASSET", subType: "ACCOUNTS_RECEIVABLE", isSystem: true },
   { number: "1300", name: "Inventory Asset", type: "ASSET", subType: "INVENTORY", isSystem: true },
   { number: "1400", name: "Prepaid Expenses", type: "ASSET", subType: "OTHER_CURRENT_ASSET" },
@@ -54,6 +55,12 @@ const ACCOUNTS: AccountSeed[] = [
   { number: "2000", name: "Accounts Payable", type: "LIABILITY", subType: "ACCOUNTS_PAYABLE", isSystem: true },
   { number: "2100", name: "Company Credit Card", type: "LIABILITY", subType: "CREDIT_CARD" },
   { number: "2200", name: "Sales Tax Payable", type: "LIABILITY", subType: "SALES_TAX_PAYABLE", isSystem: true },
+  // One per authority. A return is filed with and paid to each of these
+  // separately, so the liability has to be separable too — 2200 stays as
+  // the catch-all for any code with no components configured.
+  { number: "2210", name: "Sales Tax Payable - State", type: "LIABILITY", subType: "SALES_TAX_PAYABLE" },
+  { number: "2220", name: "Sales Tax Payable - County", type: "LIABILITY", subType: "SALES_TAX_PAYABLE" },
+  { number: "2230", name: "Sales Tax Payable - District", type: "LIABILITY", subType: "SALES_TAX_PAYABLE" },
   { number: "2300", name: "Accrued Payroll", type: "LIABILITY", subType: "OTHER_CURRENT_LIABILITY" },
   { number: "2700", name: "Equipment Note Payable", type: "LIABILITY", subType: "LONG_TERM_LIABILITY" },
 
@@ -65,6 +72,10 @@ const ACCOUNTS: AccountSeed[] = [
   { number: "4200", name: "Freight & Handling Income", type: "INCOME", subType: "SALES_INCOME", isSystem: true },
   { number: "4300", name: "Core Charge Income", type: "INCOME", subType: "SALES_INCOME" },
   { number: "4900", name: "Price Concessions & Discounts", type: "INCOME", subType: "SALES_INCOME", isSystem: true },
+  // Interest the bank credits on the statement. Found during a
+  // reconciliation, which is the only place it ever shows up.
+  { number: "4950", name: "Interest Income", type: "OTHER_INCOME", subType: "OTHER" },
+  { number: "4960", name: "Gain on Asset Disposal", type: "OTHER_INCOME", subType: "OTHER" },
 
   { number: "5000", name: "Cost of Goods Sold - Parts", type: "COST_OF_GOODS_SOLD", subType: "COGS", isSystem: true },
   { number: "5100", name: "Freight In", type: "COST_OF_GOODS_SOLD", subType: "COGS" },
@@ -77,6 +88,7 @@ const ACCOUNTS: AccountSeed[] = [
   { number: "6400", name: "Insurance", type: "EXPENSE", subType: "OPERATING_EXPENSE" },
   { number: "6500", name: "Delivery & Fuel", type: "EXPENSE", subType: "OPERATING_EXPENSE" },
   { number: "6900", name: "Bank & Merchant Fees", type: "EXPENSE", subType: "OPERATING_EXPENSE" },
+  { number: "6950", name: "Loss on Asset Disposal", type: "OTHER_EXPENSE", subType: "OTHER" },
 ];
 
 /* ─────────────────────────────────────────────────────── parts catalog */
@@ -642,20 +654,45 @@ async function main() {
 
   /* ──────────────────────────────────────── chart of accounts ───── */
 
+  /*
+   * isSystem is DERIVED, not taken from the list above.
+   *
+   * The flag is documented as "true for system accounts the posting engine
+   * depends on", and the hand-maintained version of it was wrong for five
+   * of them: 2300 Accrued Payroll, 4300 Core Charge Income, 4950 Interest
+   * Income, 6000 Wages and 6900 Bank Fees are all addressed by number in
+   * SYSTEM_ACCOUNTS and none of them was flagged. Nothing could edit an
+   * account until the chart-of-accounts screen existed, so nothing noticed.
+   *
+   * Taking it from SYSTEM_ACCOUNTS means adding a role to that constant
+   * protects its account in the same commit, with nobody remembering to
+   * tick a box here. The literal `isSystem: true` markers in the list are
+   * kept because they document intent at a glance, and `||` means they can
+   * only ever add protection, never remove it.
+   */
+  let derivedSystem = 0;
   for (const a of ACCOUNTS) {
+    const isSystem = isEngineAccount(a.number) || !!a.isSystem;
+    if (isSystem && !a.isSystem) derivedSystem += 1;
     await prisma.account.upsert({
       where: { number: a.number },
-      update: { name: a.name, type: a.type, subType: a.subType, isSystem: !!a.isSystem },
+      update: { name: a.name, type: a.type, subType: a.subType, isSystem },
       create: {
         number: a.number,
         name: a.name,
         type: a.type,
         subType: a.subType,
-        isSystem: !!a.isSystem,
+        isSystem,
       },
     });
   }
-  console.log("  accounts: " + ACCOUNTS.length);
+  console.log(
+    "  accounts: " +
+      ACCOUNTS.length +
+      " (" +
+      derivedSystem +
+      " flagged as system from SYSTEM_ACCOUNTS rather than by hand)",
+  );
 
   /* ───────────────────────────────────────── terms & tax codes ───── */
 
@@ -696,7 +733,58 @@ async function main() {
     });
     taxIds.set(t.code, row.id);
   }
-  console.log("  terms: " + TERMS.length + ", tax codes: " + TAX_CODES.length);
+  /* ── the jurisdictions each code is made of ──────────────────────── */
+  //
+  // 8.25% in Fresno is not one tax: it is 6.00% to the state, 0.25% to
+  // the county and 2.00% to the transit district, each filed separately.
+  // The code's own rate stays as the sum so nothing that reads it has to
+  // change; the components drive the split and the return.
+  const taxAccount = async (number: string) =>
+    (await prisma.account.findUnique({ where: { number }, select: { id: true } }))?.id ?? null;
+
+  const COMPONENTS: Record<string, { name: string; authority: string; rate: number; account: string }[]> = {
+    "CA-FRESNO": [
+      { name: "California State", authority: "CDTFA — State", rate: 0.06, account: "2210" },
+      { name: "Fresno County", authority: "Fresno County", rate: 0.0025, account: "2220" },
+      { name: "Fresno Transit District", authority: "FCTA", rate: 0.02, account: "2230" },
+    ],
+    "CA-KERN": [
+      { name: "California State", authority: "CDTFA — State", rate: 0.06, account: "2210" },
+      { name: "Kern County", authority: "Kern County", rate: 0.0025, account: "2220" },
+      { name: "Kern District", authority: "Kern District", rate: 0.01, account: "2230" },
+    ],
+  };
+
+  let componentCount = 0;
+  for (const [code, parts] of Object.entries(COMPONENTS)) {
+    const taxCodeId = taxIds.get(code);
+    if (!taxCodeId) continue;
+    for (const [i, part] of parts.entries()) {
+      await prisma.taxComponent.upsert({
+        where: { taxCodeId_name: { taxCodeId, name: part.name } },
+        update: {
+          authority: part.authority,
+          rate: part.rate,
+          accountId: await taxAccount(part.account),
+          sortOrder: i,
+        },
+        create: {
+          taxCodeId,
+          name: part.name,
+          authority: part.authority,
+          rate: part.rate,
+          accountId: await taxAccount(part.account),
+          sortOrder: i,
+        },
+      });
+      componentCount += 1;
+    }
+  }
+
+  console.log(
+    "  terms: " + TERMS.length + ", tax codes: " + TAX_CODES.length +
+    " (" + componentCount + " jurisdiction components)",
+  );
 
   /* ──────────────────────────────────── categories & brands ───── */
 
@@ -726,6 +814,7 @@ async function main() {
     vendorNo: string;
     companyName: string;
     contactName: string;
+    email?: string;
     phone: string;
     city: string;
     state: string;
@@ -763,6 +852,7 @@ async function main() {
     customerNo: string;
     companyName: string;
     contactName: string;
+    email?: string;
     phone: string;
     address: string;
     city: string;
@@ -788,6 +878,7 @@ async function main() {
       customerNo: "C1001",
       companyName: "Valley Freight Lines, Inc.",
       contactName: "Dan Oliveira",
+      email: "ap@valleyfreightlines.com",
       phone: "(559) 233-8800",
       address: "4120 S Golden State Blvd",
       city: "Fresno",
@@ -808,6 +899,7 @@ async function main() {
       customerNo: "C1002",
       companyName: "Sierra Ag Transport",
       contactName: "Luis Mendoza",
+      email: "accounts@sierraag.com",
       phone: "(559) 875-2211",
       address: "891 Ave 400",
       city: "Kingsburg",
@@ -827,6 +919,7 @@ async function main() {
       customerNo: "C1003",
       companyName: "Bakersfield Heavy Repair",
       contactName: "Chuck Tanner",
+      email: "parts@bakersfieldheavy.com",
       phone: "(661) 834-5500",
       address: "2200 Pacheco Rd",
       city: "Bakersfield",
@@ -844,6 +937,7 @@ async function main() {
       customerNo: "C1004",
       companyName: "Gill Brothers Hauling",
       contactName: "Sukhdev Gill",
+      email: "office@gillbroshauling.com",
       phone: "(559) 490-1177",
       address: "17455 E Manning Ave",
       city: "Selma",
@@ -879,6 +973,7 @@ async function main() {
       customerNo: "C1006",
       companyName: "Pacific Produce Carriers",
       contactName: "Nina Alvarado",
+      email: "ap@pacificproduce.com",
       phone: "(661) 721-3030",
       address: "750 Zerker Rd",
       city: "Shafter",
@@ -899,11 +994,20 @@ async function main() {
   for (const c of CUSTOMERS) {
     const customer = await prisma.customer.upsert({
       where: { customerNo: c.customerNo },
-      update: {},
+      // Refresh the contact details on a re-seed. Balances and transaction
+      // history are deliberately NOT touched here — re-seeding should
+      // correct reference data, never rewrite the books.
+      update: {
+        companyName: c.companyName,
+        contactName: c.contactName || null,
+        email: c.email ?? null,
+        phone: c.phone || null,
+      },
       create: {
         customerNo: c.customerNo,
         companyName: c.companyName,
         contactName: c.contactName || null,
+        email: c.email ?? null,
         phone: c.phone || null,
         billingAddress1: c.address || null,
         city: c.city,
@@ -960,13 +1064,30 @@ async function main() {
 
     const product = await prisma.product.upsert({
       where: { sku: p.sku },
+      /*
+       * On a re-seed, refresh CATALOG data only.
+       *
+       * averageCost, lastCost and quantityOnHand are DERIVED — they are the
+       * result of every receipt and sale posted against this part. Writing
+       * the seed's opening figures over them on an existing database silently
+       * rewrites inventory value while the general ledger keeps the real
+       * postings, so valuation stops agreeing with the ledger and the
+       * difference looks like a posting bug rather than what it is.
+       *
+       * (That is not hypothetical: it happened here, and the inventory
+       * valuation report's reconciliation line is what surfaced it.)
+       *
+       * Selling prices ARE refreshed, because those are catalog data the
+       * seed legitimately owns.
+       */
       update: {
         description: p.description,
+        unitOfMeasure: p.uom ?? "EA",
+        binLocation: p.bin ?? null,
         standardPrice,
         minimumPrice,
-        averageCost,
-        lastCost: averageCost,
-        standardCost: averageCost,
+        coreCharge: p.core ?? 0,
+        isTaxable: p.taxable ?? true,
       },
       create: {
         sku: p.sku,
@@ -1077,7 +1198,10 @@ async function main() {
       data: {
         entryNo: "JE-OPENING",
         entryDate: new Date(),
-        source: "MANUAL",
+        // Not MANUAL: an opening balance is the one posting that may set a
+        // control account by hand, because no subledger exists yet to
+        // derive it from. See the enum comment in schema.prisma.
+        source: "OPENING_BALANCE",
         memo: "Opening inventory balance from physical count",
         referenceType: "OPENING",
         totalDebit: inventoryValue,
@@ -1182,6 +1306,168 @@ async function main() {
       defaultTaxCodeId: taxIds.get("CA-FRESNO") ?? null,
     },
   });
+
+  /* ═══════════════════════════════════ banking: chequebooks & payroll ═══ */
+
+  const bankGl = await prisma.account.findUniqueOrThrow({ where: { number: "1000" } });
+  const payrollGl = await prisma.account.findUniqueOrThrow({ where: { number: "1020" } });
+
+  const BANK_ACCOUNTS = [
+    {
+      name: "Operating Checking — Valley First",
+      accountId: bankGl.id,
+      institutionName: "Valley First National Bank",
+      institutionAddress: "1180 W Shaw Ave, Fresno, CA 93711",
+      currency: "USD",
+      routingNumber: "121000358",
+      accountNumber: "4417829301",
+      nextChequeNumber: 6501,
+    },
+    {
+      name: "Payroll Checking — Valley First",
+      accountId: payrollGl.id,
+      institutionName: "Valley First National Bank",
+      institutionAddress: "1180 W Shaw Ave, Fresno, CA 93711",
+      currency: "USD",
+      routingNumber: "121000358",
+      accountNumber: "4417829455",
+      nextChequeNumber: 2201,
+    },
+  ];
+  // The counter cash drawer (GL 1010) is deliberately NOT a chequebook. It is
+  // a till: money leaves it as cash, not on a numbered instrument, and
+  // offering it here would let someone "write a cheque" against petty cash.
+
+  for (const b of BANK_ACCOUNTS) {
+    await prisma.bankAccount.upsert({
+      where: { name: b.name },
+      // Refresh the printing details only. nextChequeNumber is state the
+      // application owns — rewinding it on a re-seed would hand out numbers
+      // that have already been printed.
+      update: {
+        accountId: b.accountId,
+        institutionName: b.institutionName,
+        institutionAddress: b.institutionAddress,
+        currency: b.currency,
+        routingNumber: b.routingNumber,
+        accountNumber: b.accountNumber,
+      },
+      create: b,
+    });
+  }
+
+  const TEMPLATES = [
+    { name: "Cheque + Stub (Standard)", layout: "CHEQUE_STUB", position: "TOP", isDefault: true },
+    { name: "Cheque Only", layout: "CHEQUE_ONLY", position: "TOP", isDefault: false },
+    { name: "Cheque + Stub (Cheque on bottom)", layout: "CHEQUE_STUB", position: "BOTTOM", isDefault: false },
+  ];
+  for (const t of TEMPLATES) {
+    await prisma.chequeTemplate.upsert({
+      where: { name: t.name },
+      update: { layout: t.layout, position: t.position, isDefault: t.isDefault },
+      create: t,
+    });
+  }
+
+  /* ── an open payroll period, accrued so a cheque can settle it ──────── */
+
+  const payrollPeople = await prisma.user.findMany({
+    where: { email: { in: ["mgr", "counter", "purch"] } },
+    select: { id: true, email: true, fullName: true },
+  });
+
+  const PAYROLL: Record<string, { gross: number; deductions: number }> = {
+    mgr: { gross: 3200, deductions: 742.4 },
+    counter: { gross: 1840, deductions: 398.6 },
+    purch: { gross: 2150, deductions: 486.95 },
+  };
+
+  const periodStart = new Date();
+  periodStart.setDate(periodStart.getDate() - 14);
+  const periodEnd = new Date();
+  periodEnd.setDate(periodEnd.getDate() - 1);
+
+  const periodTag =
+    periodEnd.getFullYear() + "-" + String(periodEnd.getMonth() + 1).padStart(2, "0");
+
+  let accrualTotal = 0;
+  const createdPayroll: string[] = [];
+
+  for (const person of payrollPeople) {
+    const pay = PAYROLL[person.email];
+    if (!pay) continue;
+    const netPay = Math.round((pay.gross - pay.deductions) * 100) / 100;
+    const reference = "PR-" + periodTag + "-" + person.email.toUpperCase();
+
+    const existing = await prisma.payrollEntry.findUnique({ where: { reference } });
+    if (existing) continue;
+
+    await prisma.payrollEntry.create({
+      data: {
+        reference,
+        employeeId: person.id,
+        periodStart,
+        periodEnd,
+        payDate: new Date(),
+        grossPay: pay.gross,
+        deductions: pay.deductions,
+        netPay,
+        amountPaid: 0,
+        balanceDue: netPay,
+        status: "OPEN",
+        memo: "Semi-monthly payroll",
+      },
+    });
+    accrualTotal = Math.round((accrualTotal + netPay) * 100) / 100;
+    createdPayroll.push(reference);
+  }
+
+  // Accrue what was just created: DR Wages & Salaries / CR Accrued Payroll.
+  // Writing the cheque later debits 2300 back down, so the cheque settles a
+  // liability that already exists rather than inventing one.
+  if (accrualTotal > 0) {
+    const wages = await prisma.account.findUniqueOrThrow({ where: { number: "6000" } });
+    const accrued = await prisma.account.findUniqueOrThrow({ where: { number: "2300" } });
+    const adminForPayroll = await prisma.user.findUniqueOrThrow({
+      where: { email: "admin" },
+    });
+
+    const entryNo = "JE-PAYROLL-" + periodTag;
+    const already = await prisma.journalEntry.findUnique({ where: { entryNo } });
+
+    if (!already) {
+      await prisma.journalEntry.create({
+        data: {
+          entryNo,
+          entryDate: new Date(),
+          source: "PAYROLL_ACCRUAL",
+          memo: "Payroll accrual " + periodTag,
+          referenceType: "PAYROLL",
+          totalDebit: accrualTotal,
+          totalCredit: accrualTotal,
+          createdById: adminForPayroll.id,
+          lines: {
+            create: [
+              { lineNo: 1, accountId: wages.id, debit: accrualTotal, credit: 0, memo: "Net pay accrued" },
+              { lineNo: 2, accountId: accrued.id, debit: 0, credit: accrualTotal, memo: "Accrued payroll" },
+            ],
+          },
+        },
+      });
+      await prisma.account.update({
+        where: { id: wages.id },
+        data: { balance: { increment: accrualTotal } },
+      });
+      await prisma.account.update({
+        where: { id: accrued.id },
+        data: { balance: { increment: accrualTotal } },
+      });
+      console.log(
+        "  payroll accrued " + entryNo + ": " + accrualTotal.toFixed(2) +
+        " across " + createdPayroll.length + " employees",
+      );
+    }
+  }
 
   console.log("\nSeed complete.");
   console.log("Sign in at /login with any of:");

@@ -251,7 +251,7 @@ export function BillForm({
         <div className="border border-qb-line bg-qb-chromeAlt p-2 flex flex-wrap gap-6">
           <div className="space-y-1 min-w-[340px] flex-1">
             {mode === "receipt" ? (
-              <QbField label="Item Receipt" labelWidth={90} required>
+              <QbField label="Item Receipt" labelWidth={135} required>
                 <QbSelect
                   value={receiptId}
                   onChange={(e) => setReceiptId(e.target.value)}
@@ -268,7 +268,7 @@ export function BillForm({
               </QbField>
             ) : null}
 
-            <QbField label="Vendor" labelWidth={90} required>
+            <QbField label="Vendor" labelWidth={135} required>
               <QbSelect
                 value={vendorId}
                 onChange={(e) => {
@@ -276,7 +276,7 @@ export function BillForm({
                   const v = vendors.find((x) => x.id === e.target.value);
                   if (v?.termsId) setTermsId(v.termsId);
                 }}
-                className="max-w-[300px]"
+                className="max-w-[450px]"
                 disabled={mode === "receipt" && !!receipt}
               >
                 <option value="">-- select vendor --</option>
@@ -288,33 +288,33 @@ export function BillForm({
               </QbSelect>
             </QbField>
 
-            <QbField label="Memo" labelWidth={90}>
+            <QbField label="Memo" labelWidth={135}>
               <QbInput value={memo} onChange={(e) => setMemo(e.target.value)} maxLength={500} />
             </QbField>
           </div>
 
-          <div className="space-y-1 w-[290px]">
-            <QbField label="Invoice No." labelWidth={88} required>
+          <div className="space-y-1 w-[450px]">
+            <QbField label="Invoice No." labelWidth={132} required>
               <QbInput
                 value={billNo}
                 onChange={(e) => setBillNo(e.target.value)}
-                className="max-w-[160px] font-qbMono"
+                className="max-w-[240px] font-qbMono"
                 placeholder="vendor's number"
               />
             </QbField>
-            <QbField label="Bill Date" labelWidth={88}>
+            <QbField label="Bill Date" labelWidth={132}>
               <QbInput
                 type="date"
                 value={billDate}
                 onChange={(e) => setBillDate(e.target.value)}
-                className="max-w-[140px]"
+                className="max-w-[210px]"
               />
             </QbField>
-            <QbField label="Terms" labelWidth={88}>
+            <QbField label="Terms" labelWidth={132}>
               <QbSelect
                 value={termsId}
                 onChange={(e) => setTermsId(e.target.value)}
-                className="max-w-[160px]"
+                className="max-w-[240px]"
               >
                 <option value="">-- none --</option>
                 {terms.map((t) => (
@@ -326,14 +326,14 @@ export function BillForm({
             </QbField>
             <QbField
               label="Due Date"
-              labelWidth={88}
+              labelWidth={132}
               hint="Left blank, this is worked out from the terms."
             >
               <QbInput
                 type="date"
                 value={dueDate}
                 onChange={(e) => setDueDate(e.target.value)}
-                className="max-w-[140px]"
+                className="max-w-[210px]"
               />
             </QbField>
           </div>
@@ -342,13 +342,13 @@ export function BillForm({
         {mode === "receipt" ? (
           receipt ? (
             <QbFieldset legend={"Received on " + receipt.receiptNo + " (read-only)"}>
-              <table className="qb-grid bg-white">
+              <table className="qb-grid qb-grid-sub bg-white">
                 <thead>
                   <tr>
                     <th>Description</th>
-                    <th style={{ width: 70 }} className="text-right">Qty</th>
-                    <th style={{ width: 90 }} className="text-right">Unit Cost</th>
-                    <th style={{ width: 100 }} className="text-right">Amount</th>
+                    <th style={{ width: 111 }} className="text-right">Qty</th>
+                    <th style={{ width: 142 }} className="text-right">Unit Cost</th>
+                    <th style={{ width: 159 }} className="text-right">Amount</th>
                   </tr>
                 </thead>
                 <tbody>
@@ -366,15 +366,15 @@ export function BillForm({
           ) : null
         ) : (
           <QbFieldset legend="Expenses">
-            <table className="qb-grid bg-white">
+            <table className="qb-grid qb-grid-sub bg-white">
               <thead>
                 <tr>
-                  <th style={{ width: 230 }}>Account</th>
+                  <th style={{ width: 359 }}>Account</th>
                   <th>Description / Memo</th>
-                  <th style={{ width: 60 }} className="text-right">Qty</th>
-                  <th style={{ width: 90 }} className="text-right">Amount Each</th>
-                  <th style={{ width: 96 }} className="text-right">Amount</th>
-                  <th style={{ width: 34 }}>&nbsp;</th>
+                  <th style={{ width: 96 }} className="text-right">Qty</th>
+                  <th style={{ width: 142 }} className="text-right">Amount Each</th>
+                  <th style={{ width: 152 }} className="text-right">Amount</th>
+                  <th style={{ width: 57 }}>&nbsp;</th>
                 </tr>
               </thead>
               <tbody>
@@ -482,13 +482,11 @@ export function BillForm({
         )}
 
         <div className="flex justify-end">
-          <table className="qb-grid w-[260px]">
+          <table className="qb-grid w-[390px]">
             <tbody>
-              <tr className="bg-qb-gridSelect">
-                <td className="font-bold text-qb-md">Amount Due</td>
-                <td className="qb-grid-num font-bold text-qb-md w-[110px]">
-                  {formatMoney(total)}
-                </td>
+              <tr className="qb-total-row">
+                <td>Amount Due</td>
+                <td className="qb-grid-num w-[110px]">{formatMoney(total)}</td>
               </tr>
             </tbody>
           </table>

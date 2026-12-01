@@ -8,7 +8,8 @@ import { formatMoney, num, round2, sumMoney } from "@/lib/money";
 import { isDebitNormal } from "@/lib/ledger";
 import { QbWindow, QbBanner, QbEmpty, QbButton, QbSelect, QbInput } from "@/components/qb/Ui";
 
-export const metadata = { title: "General Ledger — Gill Truck Parts" };
+import { IconLedger } from "@/components/qb/icons";
+export const metadata = { title: "General Ledger" };
 
 /**
  * General Ledger detail (ACC).
@@ -29,7 +30,7 @@ export default async function GeneralLedgerPage({
 
   if (!user.permissions.includes(PERM.ACCOUNTING_VIEW_GL)) {
     return (
-      <QbWindow title="General Ledger">
+      <QbWindow icon={<IconLedger />} title="General Ledger">
         <div className="p-3">
           <QbBanner variant="err" title="Access denied">
             Your role ({user.roleName}) cannot view the general ledger.
@@ -103,7 +104,7 @@ export default async function GeneralLedgerPage({
   const totalCredit = sumMoney(rows.map((r) => r.credit));
 
   return (
-    <QbWindow
+    <QbWindow icon={<IconLedger />}
       title="General Ledger"
       subtitle={account ? "— " + account.number + " " + account.name : undefined}
       bodyClassName="bg-white"
@@ -157,13 +158,13 @@ export default async function GeneralLedgerPage({
         <table className="qb-grid">
           <thead>
             <tr>
-              <th style={{ width: 80 }}>Date</th>
-              <th style={{ width: 84 }}>Entry</th>
-              <th style={{ width: 130 }}>Source</th>
+              <th style={{ width: 128 }}>Date</th>
+              <th style={{ width: 133 }}>Entry</th>
+              <th style={{ width: 205 }}>Source</th>
               <th>Memo</th>
-              <th style={{ width: 96 }} className="text-right">Debit</th>
-              <th style={{ width: 96 }} className="text-right">Credit</th>
-              <th style={{ width: 104 }} className="text-right">Balance</th>
+              <th style={{ width: 152 }} className="text-right">Debit</th>
+              <th style={{ width: 152 }} className="text-right">Credit</th>
+              <th style={{ width: 164 }} className="text-right">Balance</th>
             </tr>
           </thead>
           <tbody>

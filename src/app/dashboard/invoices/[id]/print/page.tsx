@@ -5,7 +5,7 @@ import { prisma } from "@/lib/db";
 import { formatMoney, formatQty, num } from "@/lib/money";
 import { PrintTrigger } from "./PrintTrigger";
 
-export const metadata = { title: "Print Invoice — Gill Truck Parts" };
+export const metadata = { title: "Print Invoice" };
 
 /**
  * The printable invoice / PDF source.

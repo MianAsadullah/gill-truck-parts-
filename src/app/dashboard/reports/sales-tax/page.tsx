@@ -5,7 +5,8 @@ import { prisma } from "@/lib/db";
 import { formatMoney, formatPercent, num, round2, sumMoney } from "@/lib/money";
 import { QbWindow, QbBanner, QbEmpty, QbButton, QbInput } from "@/components/qb/Ui";
 
-export const metadata = { title: "Sales Tax Liability — Gill Truck Parts" };
+import { IconReport } from "@/components/qb/icons";
+export const metadata = { title: "Sales Tax Liability" };
 
 /**
  * Sales Tax Liability (REP).
@@ -26,7 +27,7 @@ export default async function SalesTaxPage({
 
   if (!user.permissions.includes(PERM.REPORTS_VIEW_SALES)) {
     return (
-      <QbWindow title="Sales Tax Liability">
+      <QbWindow icon={<IconReport />} title="Sales Tax Liability">
         <div className="p-3">
           <QbBanner variant="err" title="Access denied">
             Your role ({user.roleName}) cannot run sales reports.
@@ -57,6 +58,73 @@ export default async function SalesTaxPage({
       lines: { select: { amount: true, isTaxable: true } },
     },
   });
+
+  /*
+   * The by-authority breakdown, read from what each document actually
+   * snapshotted rather than from today's rates. A return filed from live
+   * rates cannot be reconciled against the invoices that produced it —
+   * and a rate that changed mid-quarter would silently restate the
+   * earlier half.
+   *
+   * Credits are included and carry negative amounts, because a return
+   * reduces what is owed to that authority.
+   */
+  const taxLines = await prisma.documentTaxLine.findMany({
+    where: {
+      OR: [
+        {
+          invoice: {
+            status: { not: "VOID" },
+            ...(from || to
+              ? { invoiceDate: { ...(from ? { gte: from } : {}), ...(to ? { lte: to } : {}) } }
+              : {}),
+          },
+        },
+        {
+          creditMemo: {
+            status: { notIn: ["VOID", "DRAFT"] },
+            ...(from || to
+              ? { creditDate: { ...(from ? { gte: from } : {}), ...(to ? { lte: to } : {}) } }
+              : {}),
+          },
+        },
+      ],
+    },
+    include: { account: { select: { number: true, name: true } } },
+  });
+
+  interface AuthorityRow {
+    authority: string;
+    names: Set<string>;
+    account: string;
+    taxableBase: number;
+    charged: number;
+    credited: number;
+  }
+  const byAuthority = new Map<string, AuthorityRow>();
+  for (const line of taxLines) {
+    const key = line.authority;
+    const row = byAuthority.get(key) ?? {
+      authority: key,
+      names: new Set<string>(),
+      account: line.account ? line.account.number + " " + line.account.name : "2200 Sales Tax Payable",
+      taxableBase: 0,
+      charged: 0,
+      credited: 0,
+    };
+    row.names.add(line.name);
+    row.taxableBase = round2(row.taxableBase + num(line.taxableBase));
+    const amt = num(line.amount);
+    if (amt >= 0) row.charged = round2(row.charged + amt);
+    else row.credited = round2(row.credited + amt);
+    byAuthority.set(key, row);
+  }
+  const authorityRows = [...byAuthority.values()].sort((a, b) =>
+    b.charged + b.credited - (a.charged + a.credited),
+  );
+  const authorityTotal = round2(
+    authorityRows.reduce((s, r) => s + r.charged + r.credited, 0),
+  );
 
   type Bucket = {
     key: string;
@@ -115,7 +183,7 @@ export default async function SalesTaxPage({
   const drift = comparable ? round2(glTax - totalTax) : null;
 
   return (
-    <QbWindow
+    <QbWindow icon={<IconReport />}
       title="Sales Tax Liability"
       subtitle={
         "— " +
@@ -158,14 +226,14 @@ export default async function SalesTaxPage({
           <table className="qb-grid">
             <thead>
               <tr>
-                <th style={{ width: 110 }}>Tax Code</th>
+                <th style={{ width: 174 }}>Tax Code</th>
                 <th>Jurisdiction</th>
-                <th style={{ width: 110 }}>Agency</th>
-                <th style={{ width: 60 }} className="text-right">Rate</th>
-                <th style={{ width: 54 }} className="text-right">Invoices</th>
-                <th style={{ width: 116 }} className="text-right">Taxable Sales</th>
-                <th style={{ width: 116 }} className="text-right">Non-Taxable</th>
-                <th style={{ width: 110 }} className="text-right">Tax Collected</th>
+                <th style={{ width: 174 }}>Agency</th>
+                <th style={{ width: 96 }} className="text-right">Rate</th>
+                <th style={{ width: 87 }} className="text-right">Invoices</th>
+                <th style={{ width: 183 }} className="text-right">Taxable Sales</th>
+                <th style={{ width: 183 }} className="text-right">Non-Taxable</th>
+                <th style={{ width: 174 }} className="text-right">Tax Collected</th>
               </tr>
             </thead>
             <tbody>
@@ -192,6 +260,61 @@ export default async function SalesTaxPage({
             </tfoot>
           </table>
         )}
+
+        {authorityRows.length > 0 ? (
+          <div className="pt-2">
+            <div className="qb-card-heading mb-1">
+              What is owed to each authority
+            </div>
+            <p className="text-qb-xs text-qb-inkMuted mb-1">
+              Each of these is filed with and paid to a different body, so
+              the single figure above cannot be remitted as it stands.
+              Figures come from what each document snapshotted, not from
+              today&apos;s rates — a rate change mid-quarter does not
+              restate the earlier half.
+            </p>
+            <table className="qb-grid min-w-[1120px]">
+              <thead>
+                <tr>
+                  <th style={{ width: 230 }}>Authority</th>
+                  <th>Component</th>
+                  <th style={{ width: 290 }}>Liability account</th>
+                  <th style={{ width: 170 }} className="text-right">Charged</th>
+                  <th style={{ width: 170 }} className="text-right">Credited back</th>
+                  <th style={{ width: 170 }} className="text-right">Net owed</th>
+                </tr>
+              </thead>
+              <tbody>
+                {authorityRows.map((r) => (
+                  <tr key={r.authority}>
+                    <td className="font-bold">{r.authority}</td>
+                    <td className="qb-cell-wrap text-qb-xs">
+                      {[...r.names].join(", ")}
+                    </td>
+                    <td className="font-qbMono text-qb-xs truncate">{r.account}</td>
+                    <td className="qb-grid-num">{formatMoney(r.charged)}</td>
+                    <td className="qb-grid-num text-qb-inkMuted">
+                      {r.credited === 0 ? "—" : formatMoney(r.credited)}
+                    </td>
+                    <td className="qb-grid-num font-bold">
+                      {formatMoney(r.charged + r.credited)}
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+              <tfoot>
+                <tr className="bg-qb-grid-header font-bold">
+                  <td colSpan={5} className="border border-qb-gridLine px-1 text-right">
+                    TOTAL ACROSS ALL AUTHORITIES
+                  </td>
+                  <td className="border border-qb-gridLine px-1 qb-grid-num">
+                    {formatMoney(authorityTotal)}
+                  </td>
+                </tr>
+              </tfoot>
+            </table>
+          </div>
+        ) : null}
       </div>
     </QbWindow>
   );

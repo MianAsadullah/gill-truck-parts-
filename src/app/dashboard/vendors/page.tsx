@@ -5,9 +5,10 @@ import { PERM } from "@/lib/permissions";
 import { prisma } from "@/lib/db";
 import { formatMoney, sumMoney } from "@/lib/money";
 import { QbWindow, QbBanner, QbEmpty, QbButton, QbInput } from "@/components/qb/Ui";
+import { IconVendors } from "@/components/qb/icons";
 import { cn } from "@/lib/cn";
 
-export const metadata = { title: "Vendor Center — Gill Truck Parts" };
+export const metadata = { title: "Vendor Center" };
 
 export default async function VendorsPage({
   searchParams,
@@ -19,7 +20,7 @@ export default async function VendorsPage({
 
   if (!user.permissions.includes(PERM.PURCHASING_VIEW)) {
     return (
-      <QbWindow title="Vendor Center">
+      <QbWindow icon={<IconVendors />} title="Vendor Center">
         <div className="p-3">
           <QbBanner variant="err" title="Access denied">
             Your role ({user.roleName}) cannot view vendors.
@@ -53,7 +54,7 @@ export default async function VendorsPage({
   const totalOwed = sumMoney(vendors.map((v) => v.balance));
 
   return (
-    <QbWindow
+    <QbWindow icon={<IconVendors />}
       title="Vendor Center"
       subtitle={"— " + vendors.length + " vendors"}
       toolbar={
@@ -75,7 +76,7 @@ export default async function VendorsPage({
         <QbInput
           name="q"
           defaultValue={q}
-          className="max-w-[280px]"
+          className="max-w-[420px]"
           placeholder="Company, number, contact, phone"
           aria-label="Search vendors"
         />
@@ -90,19 +91,19 @@ export default async function VendorsPage({
       {vendors.length === 0 ? (
         <QbEmpty>No vendors match that search.</QbEmpty>
       ) : (
-        <table className="qb-grid">
+        <table className="qb-grid min-w-[1570px]">
           <thead>
             <tr>
-              <th style={{ width: 64 }}>No.</th>
+              <th style={{ width: 103 }}>No.</th>
               <th>Company</th>
-              <th style={{ width: 130 }}>Contact</th>
-              <th style={{ width: 110 }}>Phone</th>
-              <th style={{ width: 130 }}>City</th>
-              <th style={{ width: 90 }}>Terms</th>
-              <th style={{ width: 46 }} className="text-center">POs</th>
-              <th style={{ width: 54 }} className="text-center">Bills</th>
-              <th style={{ width: 56 }} className="text-center">Parts</th>
-              <th style={{ width: 96 }} className="text-right">Balance</th>
+              <th style={{ width: 205 }}>Contact</th>
+              <th style={{ width: 174 }}>Phone</th>
+              <th style={{ width: 205 }}>City</th>
+              <th style={{ width: 142 }}>Terms</th>
+              <th style={{ width: 74 }} className="text-center">POs</th>
+              <th style={{ width: 87 }} className="text-center">Bills</th>
+              <th style={{ width: 91 }} className="text-center">Parts</th>
+              <th style={{ width: 152 }} className="text-right">Balance</th>
             </tr>
           </thead>
           <tbody>

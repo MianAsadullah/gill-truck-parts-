@@ -6,9 +6,10 @@ import { PERM } from "@/lib/permissions";
 import { prisma } from "@/lib/db";
 import { formatMoney, num, sumMoney } from "@/lib/money";
 import { QbWindow, QbBanner, QbEmpty, QbButton, QbSelect, QbInput, QbFieldset } from "@/components/qb/Ui";
+import { IconAudit } from "@/components/qb/icons";
 import { cn } from "@/lib/cn";
 
-export const metadata = { title: "Audit Trail — Gill Truck Parts" };
+export const metadata = { title: "Audit Trail" };
 
 const ACTIONS: AuditAction[] = [
   "LOGIN",
@@ -48,7 +49,7 @@ export default async function AuditPage({
 
   if (!user.permissions.includes(PERM.AUDIT_VIEW)) {
     return (
-      <QbWindow title="Audit Trail">
+      <QbWindow icon={<IconAudit />} title="Audit Trail">
         <div className="p-3">
           <QbBanner variant="err" title="Access denied">
             Your role ({user.roleName}) cannot view the audit trail.
@@ -111,7 +112,7 @@ export default async function AuditPage({
   const totalConceded = sumMoney(overrideStats.map((o) => o.concessionAmount));
 
   return (
-    <QbWindow
+    <QbWindow icon={<IconAudit />}
       title="Audit Trail"
       subtitle={"— " + logs.length + " entries"}
       bodyClassName="bg-white"
@@ -158,14 +159,14 @@ export default async function AuditPage({
                 <thead>
                   <tr>
                     <th>Approved By</th>
-                    <th style={{ width: 60 }} className="text-right">Count</th>
-                    <th style={{ width: 100 }} className="text-right">Conceded</th>
+                    <th style={{ width: 96 }} className="text-right">Count</th>
+                    <th style={{ width: 159 }} className="text-right">Conceded</th>
                   </tr>
                 </thead>
                 <tbody>
                   {approvers.map((a) => (
                     <tr key={a.label}>
-                      <td className="truncate">{a.label}</td>
+                      <td className="qb-cell-wrap">{a.label}</td>
                       <td className="qb-grid-num">{a.count}</td>
                       <td className="qb-grid-num text-qb-red font-bold">
                         {formatMoney(a.amount)}
@@ -201,12 +202,12 @@ export default async function AuditPage({
           <table className="qb-grid">
             <thead>
               <tr>
-                <th style={{ width: 128 }}>When</th>
-                <th style={{ width: 170 }}>Action</th>
-                <th style={{ width: 150 }}>User</th>
-                <th style={{ width: 96 }}>Role</th>
+                <th style={{ width: 201 }}>When</th>
+                <th style={{ width: 266 }}>Action</th>
+                <th style={{ width: 235 }}>User</th>
+                <th style={{ width: 152 }}>Role</th>
                 <th>Summary</th>
-                <th style={{ width: 100 }}>Entity</th>
+                <th style={{ width: 159 }}>Entity</th>
               </tr>
             </thead>
             <tbody>
@@ -234,9 +235,9 @@ export default async function AuditPage({
                     {log.isSensitive ? "⚠ " : ""}
                     {log.action.replace(/_/g, " ")}
                   </td>
-                  <td className="truncate">{log.userLabel ?? "system"}</td>
+                  <td className="qb-cell-wrap">{log.userLabel ?? "system"}</td>
                   <td className="text-qb-xs">{log.roleCode ?? ""}</td>
-                  <td className="whitespace-normal">{log.summary}</td>
+                  <td className="qb-cell-wrap">{log.summary}</td>
                   <td className="text-qb-xs text-qb-inkMuted">{log.entity}</td>
                 </tr>
               ))}

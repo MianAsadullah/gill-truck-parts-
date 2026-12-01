@@ -162,7 +162,7 @@ export function ItemLookupModal({
             value={query}
             onChange={(e) => setQuery(e.target.value)}
             placeholder="SKU, OEM number, barcode, or description"
-            className="max-w-[360px]"
+            className="max-w-[540px]"
             autoComplete="off"
           />
           {query ? (
@@ -191,25 +191,25 @@ export function ItemLookupModal({
             <table className="qb-grid">
               <thead>
                 <tr>
-                  <th style={{ width: 104 }}>Item / SKU</th>
+                  <th style={{ width: 164 }}>Item / SKU</th>
                   <th>Description</th>
-                  <th style={{ width: 128 }}>OEM / Interchange</th>
-                  <th style={{ width: 52 }}>Bin</th>
-                  <th style={{ width: 56 }} className="text-right">
+                  <th style={{ width: 201 }}>OEM / Interchange</th>
+                  <th style={{ width: 84 }}>Bin</th>
+                  <th style={{ width: 91 }} className="text-right">
                     On Hand
                   </th>
-                  <th style={{ width: 62 }} className="text-right">
+                  <th style={{ width: 99 }} className="text-right">
                     Price
                   </th>
-                  <th style={{ width: 58 }} className="text-right">
+                  <th style={{ width: 94 }} className="text-right">
                     Min
                   </th>
                   {canViewCost ? (
                     <>
-                      <th style={{ width: 58 }} className="text-right">
+                      <th style={{ width: 94 }} className="text-right">
                         Cost
                       </th>
-                      <th style={{ width: 50 }} className="text-right">
+                      <th style={{ width: 81 }} className="text-right">
                         GP%
                       </th>
                     </>

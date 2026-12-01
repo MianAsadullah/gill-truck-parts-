@@ -3,11 +3,11 @@
 import * as React from "react";
 
 /**
- * The status bar along the bottom of the window.
+ * Status bar.
  *
- * QuickBooks keeps the company file, the logged-in user and the current date
- * here. We add a live clock and the record count, which is what counter
- * staff glance at to confirm the terminal is still connected.
+ * QuickBooks keeps the company file, the signed-in user and the date down
+ * here, and counter staff glance at it to confirm the terminal is still
+ * connected. The green dot is that confirmation at a glance.
  */
 export function QbStatusBar({
   companyName,
@@ -35,20 +35,30 @@ export function QbStatusBar({
   return (
     <div className="qb-statusbar qb-no-print shrink-0">
       <div className="qb-statusbar-cell min-w-0 flex-1">
+        <span
+          className="w-1.5 h-1.5 rounded-full bg-qb-green shrink-0"
+          aria-hidden="true"
+        />
         <span className="truncate">{message ?? "Ready"}</span>
       </div>
+
       {recordCount !== undefined ? (
         <div className="qb-statusbar-cell">
           {recordCount.toLocaleString("en-US")}{" "}
           {recordCount === 1 ? "record" : "records"}
         </div>
       ) : null}
-      <div className="qb-statusbar-cell">{companyName}</div>
+
+      <div className="qb-statusbar-cell font-medium text-qb-ink">
+        {companyName}
+      </div>
+
       <div className="qb-statusbar-cell">
         {userLabel}
-        <span className="text-qb-inkDisabled">&nbsp;&middot;&nbsp;{roleLabel}</span>
+        <span className="text-qb-inkDisabled">&middot; {roleLabel}</span>
       </div>
-      <div className="qb-statusbar-cell border-r-0 min-w-[150px] justify-end">
+
+      <div className="qb-statusbar-cell min-w-[160px] justify-end font-qbMono">
         {now
           ? now.toLocaleString("en-US", {
               month: "2-digit",

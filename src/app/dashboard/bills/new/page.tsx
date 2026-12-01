@@ -6,7 +6,8 @@ import { num, sumMoney } from "@/lib/money";
 import { BillForm, type UnbilledReceipt } from "@/components/purchasing/BillForm";
 import { QbWindow, QbBanner } from "@/components/qb/Ui";
 
-export const metadata = { title: "Enter Bill — Gill Truck Parts" };
+import { IconBill } from "@/components/qb/icons";
+export const metadata = { title: "Enter Bill" };
 
 export default async function NewBillPage({
   searchParams,
@@ -18,7 +19,7 @@ export default async function NewBillPage({
 
   if (!user.permissions.includes(PERM.PURCHASING_ENTER_BILL)) {
     return (
-      <QbWindow title="Enter Bills">
+      <QbWindow icon={<IconBill />} title="Enter Bills">
         <div className="p-3">
           <QbBanner variant="err" title="Access denied">
             Your role ({user.roleName}) cannot enter bills.

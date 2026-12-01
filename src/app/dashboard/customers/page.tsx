@@ -5,9 +5,10 @@ import { PERM } from "@/lib/permissions";
 import { prisma } from "@/lib/db";
 import { formatMoney, num, sumMoney } from "@/lib/money";
 import { QbWindow, QbBanner, QbEmpty, QbButton, QbInput } from "@/components/qb/Ui";
+import { IconUser } from "@/components/qb/icons";
 import { cn } from "@/lib/cn";
 
-export const metadata = { title: "Customer Center — Gill Truck Parts" };
+export const metadata = { title: "Customer Center" };
 
 /**
  * Customer Center (SAL).
@@ -26,7 +27,7 @@ export default async function CustomersPage({
 
   if (!user.permissions.includes(PERM.SALES_VIEW)) {
     return (
-      <QbWindow title="Customer Center">
+      <QbWindow icon={<IconUser />} title="Customer Center">
         <div className="p-3">
           <QbBanner variant="err" title="Access denied">
             Your role ({user.roleName}) cannot view customers.
@@ -66,7 +67,7 @@ export default async function CustomersPage({
   );
 
   return (
-    <QbWindow
+    <QbWindow icon={<IconUser />}
       title="Customer Center"
       subtitle={"— " + customers.length + " customers"}
       toolbar={
@@ -88,7 +89,7 @@ export default async function CustomersPage({
         <QbInput
           name="q"
           defaultValue={q}
-          className="max-w-[280px]"
+          className="max-w-[420px]"
           placeholder="Company, number, contact, phone, or plate"
           aria-label="Search customers"
         />
@@ -111,20 +112,20 @@ export default async function CustomersPage({
       {customers.length === 0 ? (
         <QbEmpty>No customers match that search.</QbEmpty>
       ) : (
-        <table className="qb-grid">
+        <table className="qb-grid min-w-[1650px]">
           <thead>
             <tr>
-              <th style={{ width: 64 }}>No.</th>
+              <th style={{ width: 103 }}>No.</th>
               <th>Company</th>
-              <th style={{ width: 130 }}>Contact</th>
-              <th style={{ width: 104 }}>Phone</th>
-              <th style={{ width: 120 }}>City</th>
-              <th style={{ width: 84 }}>Terms</th>
-              <th style={{ width: 74 }}>Level</th>
-              <th style={{ width: 44 }} className="text-center">Veh</th>
-              <th style={{ width: 44 }} className="text-center">Inv</th>
-              <th style={{ width: 90 }} className="text-right">Credit</th>
-              <th style={{ width: 90 }} className="text-right">Balance</th>
+              <th style={{ width: 205 }}>Contact</th>
+              <th style={{ width: 164 }}>Phone</th>
+              <th style={{ width: 189 }}>City</th>
+              <th style={{ width: 133 }}>Terms</th>
+              <th style={{ width: 118 }}>Level</th>
+              <th style={{ width: 72 }} className="text-center">Veh</th>
+              <th style={{ width: 72 }} className="text-center">Inv</th>
+              <th style={{ width: 142 }} className="text-right">Credit</th>
+              <th style={{ width: 142 }} className="text-right">Balance</th>
             </tr>
           </thead>
           <tbody>

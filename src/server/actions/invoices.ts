@@ -21,12 +21,21 @@ import {
 import { extend, num, round2, sumMoney, applyRate } from "@/lib/money";
 import { nextDocumentNumber } from "@/lib/sequence";
 import { buildInvoiceJournalLines, postJournalEntry } from "@/lib/ledger";
+import { splitTax, componentsOf } from "@/lib/tax-split";
 import {
   invoiceFormSchema,
   parseFormDate,
   type ActionResult,
   type InvoiceFormValues,
 } from "@/lib/validation/invoice";
+
+/**
+ * How long a customer has to bring the old unit back before the deposit is
+ * normally written off. Advisory only — nothing expires automatically,
+ * because a core written off by a background job is a core nobody decided
+ * to write off.
+ */
+const CORE_RETURN_WINDOW_DAYS = 30;
 
 /**
  * Create an invoice (SAL / INV-14).
@@ -91,7 +100,18 @@ export async function createInvoice(
   const [customer, products, settings, taxCode] = await Promise.all([
     prisma.customer.findUnique({
       where: { id: form.customerId },
-      include: { terms: true, taxCode: true },
+      include: {
+        terms: true,
+        taxCode: {
+          include: {
+            components: {
+              where: { isActive: true },
+              orderBy: { sortOrder: "asc" },
+              include: { account: { select: { number: true } } },
+            },
+          },
+        },
+      },
     }),
     productIds.length
       ? prisma.product.findMany({
@@ -113,7 +133,16 @@ export async function createInvoice(
       : Promise.resolve([]),
     prisma.companySettings.findUnique({ where: { id: "default" } }),
     form.taxCodeId
-      ? prisma.taxCode.findUnique({ where: { id: form.taxCodeId } })
+      ? prisma.taxCode.findUnique({
+          where: { id: form.taxCodeId },
+          include: {
+            components: {
+              where: { isActive: true },
+              orderBy: { sortOrder: "asc" },
+              include: { account: { select: { number: true } } },
+            },
+          },
+        })
       : Promise.resolve(null),
   ]);
 
@@ -145,6 +174,14 @@ export async function createInvoice(
   // A tax-exempt customer with a valid resale certificate pays none.
   const effectiveTaxCode = taxCode ?? customer.taxCode ?? null;
   const taxRate = customer.taxExempt ? 0 : num(effectiveTaxCode?.rate ?? 0);
+
+  /*
+   * How the tax breaks down by authority. A code with no components
+   * configured behaves exactly as before — it becomes a single-component
+   * group — so every existing tax code keeps working untouched.
+   */
+  const taxComponents =
+    effectiveTaxCode && taxRate > 0 ? componentsOf(effectiveTaxCode) : [];
 
   // ── 4. Verify override codes (bcrypt, so outside the transaction) ───────
   const grants = new Map<number, OverrideGrant & { approver: AuthUser }>();
@@ -205,6 +242,10 @@ export async function createInvoice(
     isTaxable: boolean;
     unitCost: number;
     costAmount: number;
+    /** True for the core-deposit line that rides along with a part. */
+    isCoreCharge: boolean;
+    /** Which part the core is held against. */
+    coreForProductId: string | null;
     /** Set when this line breached the floor and was approved. */
     override: (OverrideGrant & { approver: AuthUser }) | null;
     minimumPrice: number;
@@ -267,6 +308,10 @@ export async function createInvoice(
         isTaxable: product ? product.isTaxable && line.isTaxable : line.isTaxable,
         unitCost,
         costAmount: extend(quantity, unitCost),
+        // A core line is one the form marked as such; the server does not
+        // infer it, so a typed description can never create a deposit.
+        isCoreCharge: Boolean(line.isCoreCharge),
+        coreForProductId: line.isCoreCharge ? (line.coreForProductId ?? null) : null,
         override: breached ? grant : null,
         minimumPrice: check.minimumPrice,
         standardPrice: pricingProduct?.standardPrice ?? 0,
@@ -302,6 +347,10 @@ export async function createInvoice(
     computed.filter((l) => l.isTaxable).map((l) => l.amount),
   );
   const taxTotal = applyRate(taxableBase, taxRate);
+
+  // Allocated by largest remainder so the authorities' shares always sum
+  // to the tax actually charged. See `splitTax`.
+  const taxAllocations = splitTax(taxableBase, taxTotal, taxComponents);
   const total = round2(subtotal + taxTotal);
   const costTotal = sumMoney(computed.map((l) => l.costAmount));
 
@@ -313,8 +362,16 @@ export async function createInvoice(
   const serviceRevenue = sumMoney(
     computed.filter((l) => l.itemType === "SERVICE").map((l) => l.amount),
   );
+  // A core deposit is refundable and has its own income account, so it is
+  // split out rather than lumped with freight. Crediting it back on a core
+  // return then lands in the account the charge credited.
+  const coreRevenue = sumMoney(
+    computed.filter((l) => l.isCoreCharge).map((l) => l.amount),
+  );
   const otherRevenue = sumMoney(
-    computed.filter((l) => l.itemType === "OTHER_CHARGE").map((l) => l.amount),
+    computed
+      .filter((l) => l.itemType === "OTHER_CHARGE" && !l.isCoreCharge)
+      .map((l) => l.amount),
   );
 
   // COGS only for stocked parts actually leaving the shelf.
@@ -369,6 +426,24 @@ export async function createInvoice(
           },
           select: { id: true, invoiceNo: true },
         });
+
+        // What each authority was charged, snapshotted. A rate change
+        // next quarter must not rewrite what was charged last quarter,
+        // and a return filed from live rates rather than from the
+        // documents is a return that cannot be reconciled.
+        if (taxAllocations.length > 0 && taxTotal !== 0) {
+          await tx.documentTaxLine.createMany({
+            data: taxAllocations.map((t, i) => ({
+              invoiceId: invoice.id,
+              name: t.name,
+              authority: t.authority,
+              rate: t.rate,
+              taxableBase: t.taxableBase,
+              amount: t.amount,
+              accountId: taxComponents[i]?.accountId ?? null,
+            })),
+          });
+        }
 
         // Lines, plus an immutable PriceOverride for any breached line.
         for (const line of computed) {
@@ -440,7 +515,7 @@ export async function createInvoice(
             });
           }
 
-          await tx.invoiceLine.create({
+          const createdLine = await tx.invoiceLine.create({
             data: {
               invoiceId: invoice.id,
               lineNo: line.lineNo,
@@ -457,8 +532,36 @@ export async function createInvoice(
               unitCost: line.unitCost,
               costAmount: line.costAmount,
               priceOverrideId,
+              isCoreCharge: line.isCoreCharge,
+              coreForProductId: line.coreForProductId,
             },
           });
+
+          // A core deposit becomes a row in the core register, so "who owes
+          // us cores" is a query rather than an archaeology exercise across
+          // invoices. It is written here, in the same transaction as the
+          // invoice, because a deposit recorded separately can be missed.
+          if (line.isCoreCharge && line.coreForProductId) {
+            const dueBy = new Date(invoiceDate);
+            dueBy.setDate(dueBy.getDate() + CORE_RETURN_WINDOW_DAYS);
+
+            await tx.coreDeposit.create({
+              data: {
+                customerId: customer.id,
+                productId: line.coreForProductId,
+                invoiceId: invoice.id,
+                invoiceLineId: createdLine.id,
+                chargedAt: invoiceDate,
+                dueBy,
+                quantity: line.quantity,
+                unitCharge: line.rate,
+                totalCharge: line.amount,
+                quantityReturned: 0,
+                amountCredited: 0,
+                status: "OUTSTANDING",
+              },
+            });
+          }
 
           // Stock movement — INVENTORY lines only. This is the branch that
           // makes a labor line leave inventory untouched.
@@ -509,7 +612,12 @@ export async function createInvoice(
               partsRevenue,
               serviceRevenue,
               otherRevenue,
+              coreRevenue,
               taxTotal,
+              taxSplit: taxAllocations.map((t, i) => ({
+                accountNumber: taxComponents[i]?.accountNumber ?? null,
+                amount: t.amount,
+              })),
               costOfGoodsSold: cogs,
             }),
           });
@@ -656,6 +764,14 @@ export async function voidInvoice(
           })),
         });
       }
+
+
+      // A voided document charged nobody anything. Its tax snapshot has
+      // to go with it, or the sales-tax return still shows the
+      // authorities owed (or owed back) for a document that no longer
+      // exists. The GL keeps its reversal pair for audit; this table is
+      // the working set the return is filed from.
+      await tx.documentTaxLine.deleteMany({ where: { invoiceId: invoice.id } });
 
       await tx.customer.update({
         where: { id: invoice.customerId },

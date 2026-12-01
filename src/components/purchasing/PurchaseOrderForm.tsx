@@ -378,7 +378,7 @@ export function PurchaseOrderForm({
               <QbField
                 label="Vendor"
                 htmlFor="vendorId"
-                labelWidth={78}
+                labelWidth={117}
                 required
                 error={errors.vendorId?.message}
               >
@@ -386,7 +386,7 @@ export function PurchaseOrderForm({
                   id="vendorId"
                   {...register("vendorId")}
                   invalid={!!errors.vendorId}
-                  className="max-w-[340px]"
+                  className="max-w-[510px]"
                 >
                   <option value="">-- select vendor --</option>
                   {vendors.map((v) => (
@@ -396,15 +396,15 @@ export function PurchaseOrderForm({
                   ))}
                 </QbSelect>
               </QbField>
-              <QbField label="Ship Via" htmlFor="shipVia" labelWidth={78}>
+              <QbField label="Ship Via" htmlFor="shipVia" labelWidth={117}>
                 <QbInput
                   id="shipVia"
                   {...register("shipVia")}
-                  className="max-w-[220px]"
+                  className="max-w-[330px]"
                   placeholder="Vendor truck / LTL / will call"
                 />
               </QbField>
-              <QbField label="Memo" htmlFor="memo" labelWidth={78}>
+              <QbField label="Memo" htmlFor="memo" labelWidth={117}>
                 <QbInput id="memo" {...register("memo")} maxLength={500} />
               </QbField>
               {vendor?.termsName ? (
@@ -414,29 +414,29 @@ export function PurchaseOrderForm({
               ) : null}
             </div>
 
-            <div className="w-[270px] shrink-0 space-y-1">
-              <QbField label="P.O. No." labelWidth={80}>
+            <div className="w-[410px] shrink-0 space-y-1">
+              <QbField label="P.O. No." labelWidth={120}>
                 <QbInput
                   readOnly
                   value={nextPoNumber}
-                  className="max-w-[110px] font-qbMono"
+                  className="max-w-[165px] font-qbMono"
                   title="Assigned when the purchase order is saved"
                 />
               </QbField>
               <QbField
                 label="Order Date"
                 htmlFor="orderDate"
-                labelWidth={80}
+                labelWidth={120}
                 error={errors.orderDate?.message}
               >
-                <QbInput id="orderDate" type="date" {...register("orderDate")} className="max-w-[130px]" />
+                <QbInput id="orderDate" type="date" {...register("orderDate")} className="max-w-[195px]" />
               </QbField>
-              <QbField label="Expected" htmlFor="expectedDate" labelWidth={80}>
+              <QbField label="Expected" htmlFor="expectedDate" labelWidth={120}>
                 <QbInput
                   id="expectedDate"
                   type="date"
                   {...register("expectedDate")}
-                  className="max-w-[130px]"
+                  className="max-w-[195px]"
                 />
               </QbField>
             </div>
@@ -447,15 +447,15 @@ export function PurchaseOrderForm({
             <table className="qb-grid min-w-[900px]">
               <thead>
                 <tr>
-                  <th style={{ width: 26 }}>#</th>
-                  <th style={{ width: 128 }}>Item</th>
+                  <th style={{ width: 49 }}>#</th>
+                  <th style={{ width: 201 }}>Item</th>
                   <th>Description</th>
-                  <th style={{ width: 100 }}>Vendor Part</th>
-                  <th style={{ width: 54 }} className="text-right">On Hand</th>
-                  <th style={{ width: 54 }} className="text-right">Qty</th>
-                  <th style={{ width: 80 }} className="text-right">Unit Cost</th>
-                  <th style={{ width: 88 }} className="text-right">Amount</th>
-                  <th style={{ width: 34 }}>&nbsp;</th>
+                  <th style={{ width: 159 }}>Vendor Part</th>
+                  <th style={{ width: 87 }} className="text-right">On Hand</th>
+                  <th style={{ width: 87 }} className="text-right">Qty</th>
+                  <th style={{ width: 128 }} className="text-right">Unit Cost</th>
+                  <th style={{ width: 140 }} className="text-right">Amount</th>
+                  <th style={{ width: 57 }}>&nbsp;</th>
                 </tr>
               </thead>
               <tbody>
@@ -586,9 +586,9 @@ export function PurchaseOrderForm({
                     />
                   </td>
                 </tr>
-                <tr className="bg-qb-gridSelect">
-                  <td className="font-bold text-qb-md">Total</td>
-                  <td className="qb-grid-num font-bold text-qb-md">{formatMoney(calc.total)}</td>
+                <tr className="qb-total-row">
+                  <td>Total</td>
+                  <td className="qb-grid-num">{formatMoney(calc.total)}</td>
                 </tr>
               </tbody>
             </table>

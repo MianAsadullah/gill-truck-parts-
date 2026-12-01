@@ -2,7 +2,11 @@ import "server-only";
 
 import type { AccountType, JournalSource } from "@prisma/client";
 import type { Tx } from "@/lib/db";
+import { SYSTEM_ACCOUNTS as _SYS, isDebitNormal } from "@/lib/ledger-accounts";
+import type { JournalLineInput } from "@/lib/ledger-accounts";
 import { num, round2, sumMoney } from "@/lib/money";
+import { isDateClosed, describeClosedPeriod } from "@/lib/period";
+import { isControlAccount } from "@/lib/journal-rules";
 import { nextDocumentNumber } from "@/lib/sequence";
 
 /**
@@ -15,45 +19,27 @@ import { nextDocumentNumber } from "@/lib/sequence";
  * Account numbers the posting engine depends on. These are created by the
  * seed with isSystem = true, which blocks deletion.
  */
-export const SYSTEM_ACCOUNTS = {
-  CHECKING: "1000",
-  ACCOUNTS_RECEIVABLE: "1200",
-  INVENTORY: "1300",
-  ACCOUNTS_PAYABLE: "2000",
-  SALES_TAX_PAYABLE: "2200",
-  PARTS_INCOME: "4000",
-  SERVICE_INCOME: "4100",
-  FREIGHT_INCOME: "4200",
-  COGS_PARTS: "5000",
-  INVENTORY_SHRINKAGE: "5900",
-  PRICE_CONCESSIONS: "4900",
-} as const;
+// Re-exported so server code can keep importing them from here.
+export { SYSTEM_ACCOUNTS } from "@/lib/ledger-accounts";
+export type { JournalLineInput } from "@/lib/ledger-accounts";
+// Re-exported so server code can keep importing them from here.
+export {
+  isDebitNormal,
+  AGING_BUCKETS,
+  agingBucket,
+  buildInvoiceJournalLines,
+  buildReceiptJournalLines,
+} from "@/lib/ledger-accounts";
+export type { AgingBucketLabel } from "@/lib/ledger-accounts";
 
 /**
  * Normal balance side. An asset with a debit balance and a liability with a
  * credit balance are both "positive"; this map is how we keep the stored
  * `balance` column meaningful without storing a sign convention per row.
  */
-const DEBIT_NORMAL: AccountType[] = [
-  "ASSET",
-  "EXPENSE",
-  "COST_OF_GOODS_SOLD",
-  "OTHER_EXPENSE",
-];
 
-export function isDebitNormal(type: AccountType): boolean {
-  return DEBIT_NORMAL.includes(type);
-}
 
-export interface JournalLineInput {
-  /** Account number, e.g. "1200". Resolved to an id during posting. */
-  accountNumber: string;
-  debit?: number;
-  credit?: number;
-  memo?: string | null;
-  customerId?: string | null;
-  vendorId?: string | null;
-}
+
 
 export interface PostEntryInput {
   tx: Tx;
@@ -64,6 +50,9 @@ export interface PostEntryInput {
   referenceId?: string | null;
   invoiceId?: string | null;
   billId?: string | null;
+  creditMemoId?: string | null;
+  vendorCreditId?: string | null;
+  depositId?: string | null;
   createdById: string;
   lines: JournalLineInput[];
   isReversal?: boolean;
@@ -132,11 +121,45 @@ export async function postJournalEntry(input: PostEntryInput): Promise<{
     );
   }
 
+  /*
+   * THE CLOSING DATE.
+   *
+   * Checked here, at the single routine every posting in the system goes
+   * through, for the same reason the balance invariant is: one check
+   * covers invoices, bills, cheques, credit memos, deposits, warranty
+   * credits, supplier credits and stock adjustments, and no future module
+   * can forget to ask. A control enforced in each screen is a control
+   * that holds until someone adds a screen.
+   */
+  const entryDate = input.entryDate ?? new Date();
+  const closure = await tx.periodClose.findFirst({
+    orderBy: [{ createdAt: "desc" }, { id: "desc" }],
+    select: { closedThrough: true, closedBy: { select: { fullName: true } } },
+  });
+  if (closure?.closedThrough && isDateClosed(entryDate, closure.closedThrough)) {
+    throw new LedgerError(
+      describeClosedPeriod(
+        entryDate,
+        closure.closedThrough,
+        closure.closedBy?.fullName ?? null,
+      ),
+    );
+  }
+
+  /*
+   * There is deliberately NO bypass flag on this check.
+   *
+   * One was written and then removed: the seed writes its opening entry
+   * directly rather than through here, so nothing needed it, and a
+   * documented bypass with no caller is an invitation. The only way into
+   * a closed period is to reopen it, which is logged as sensitive.
+   */
+
   // Resolve account numbers in one query.
   const numbers = [...new Set(lines.map((l) => l.accountNumber))];
   const accounts = await tx.account.findMany({
     where: { number: { in: numbers } },
-    select: { id: true, number: true, type: true },
+    select: { id: true, number: true, name: true, type: true, subType: true },
   });
 
   const byNumber = new Map(accounts.map((a) => [a.number, a]));
@@ -147,18 +170,59 @@ export async function postJournalEntry(input: PostEntryInput): Promise<{
     );
   }
 
+  /*
+   * THE DERIVED CONTROL ACCOUNTS, for hand-written entries only.
+   *
+   * A/R, A/P, Inventory, the sales-tax accounts, Undeposited Funds and
+   * Accrued Payroll do not hold opinions; their balances are the sum of a
+   * subledger, and `npm run verify` recomputes each one and compares. A
+   * manual line on any of them makes the control account disagree with the
+   * subledger that is supposed to prove it — and the trial balance goes on
+   * balancing the whole time, so nothing on screen looks wrong.
+   *
+   * Gated on source MANUAL because the document modules must post to these
+   * accounts: that is how the subledger and the control account move
+   * together. It is the posting with no document that cannot.
+   *
+   * Here rather than only in the journal action, for the same reason the
+   * balance invariant and the closing date are here. The action keeps its
+   * own copy of the refusal to name the offending LINE while the entry is
+   * still on screen; this one is what holds when something posts a MANUAL
+   * entry from somewhere nobody has written yet.
+   */
+  if (input.source === "MANUAL") {
+    for (const line of lines) {
+      const account = byNumber.get(line.accountNumber)!;
+      if (isControlAccount(account)) {
+        throw new LedgerError(
+          account.number +
+            " " +
+            account.name +
+            " cannot be posted to by a journal entry: its balance is proved " +
+            "against a subledger, and a hand-written line would make the two " +
+            "disagree. Use the document that keeps them in step — an invoice " +
+            "or credit memo for A/R, a bill or supplier credit for A/P, a " +
+            "receipt or quantity adjustment for Inventory.",
+        );
+      }
+    }
+  }
+
   const entryNo = await nextDocumentNumber(tx, "JOURNAL");
 
   const entry = await tx.journalEntry.create({
     data: {
       entryNo,
-      entryDate: input.entryDate ?? new Date(),
+      entryDate,
       source: input.source,
       memo: input.memo ?? null,
       referenceType: input.referenceType ?? null,
       referenceId: input.referenceId ?? null,
       invoiceId: input.invoiceId ?? null,
       billId: input.billId ?? null,
+      creditMemoId: input.creditMemoId ?? null,
+      vendorCreditId: input.vendorCreditId ?? null,
+      depositId: input.depositId ?? null,
       totalDebit,
       totalCredit,
       isReversal: input.isReversal ?? false,
@@ -212,119 +276,13 @@ export async function postJournalEntry(input: PostEntryInput): Promise<{
  * The COGS pair is omitted when the invoice is pure labor, which keeps a
  * service-only ticket from touching inventory accounts at all.
  */
-export function buildInvoiceJournalLines(args: {
-  customerId: string;
-  invoiceNo: string;
-  total: number;
-  partsRevenue: number;
-  serviceRevenue: number;
-  otherRevenue: number;
-  taxTotal: number;
-  costOfGoodsSold: number;
-}): JournalLineInput[] {
-  const memo = "Invoice " + args.invoiceNo;
-  const lines: JournalLineInput[] = [
-    {
-      accountNumber: SYSTEM_ACCOUNTS.ACCOUNTS_RECEIVABLE,
-      debit: round2(args.total),
-      memo,
-      customerId: args.customerId,
-    },
-  ];
 
-  if (args.partsRevenue !== 0) {
-    lines.push({
-      accountNumber: SYSTEM_ACCOUNTS.PARTS_INCOME,
-      credit: round2(args.partsRevenue),
-      memo,
-      customerId: args.customerId,
-    });
-  }
-  if (args.serviceRevenue !== 0) {
-    lines.push({
-      accountNumber: SYSTEM_ACCOUNTS.SERVICE_INCOME,
-      credit: round2(args.serviceRevenue),
-      memo,
-      customerId: args.customerId,
-    });
-  }
-  if (args.otherRevenue !== 0) {
-    lines.push({
-      accountNumber: SYSTEM_ACCOUNTS.FREIGHT_INCOME,
-      credit: round2(args.otherRevenue),
-      memo,
-      customerId: args.customerId,
-    });
-  }
-  if (args.taxTotal !== 0) {
-    lines.push({
-      accountNumber: SYSTEM_ACCOUNTS.SALES_TAX_PAYABLE,
-      credit: round2(args.taxTotal),
-      memo,
-      customerId: args.customerId,
-    });
-  }
-  if (args.costOfGoodsSold > 0) {
-    lines.push(
-      {
-        accountNumber: SYSTEM_ACCOUNTS.COGS_PARTS,
-        debit: round2(args.costOfGoodsSold),
-        memo,
-      },
-      {
-        accountNumber: SYSTEM_ACCOUNTS.INVENTORY,
-        credit: round2(args.costOfGoodsSold),
-        memo,
-      },
-    );
-  }
-
-  return lines;
-}
 
 /**
  * Build GL lines for receiving inventory against a PO.
  *   DR Inventory Asset / CR Accounts Payable
  */
-export function buildReceiptJournalLines(args: {
-  vendorId: string;
-  receiptNo: string;
-  inventoryValue: number;
-}): JournalLineInput[] {
-  const memo = "Receipt " + args.receiptNo;
-  return [
-    {
-      accountNumber: SYSTEM_ACCOUNTS.INVENTORY,
-      debit: round2(args.inventoryValue),
-      memo,
-    },
-    {
-      accountNumber: SYSTEM_ACCOUNTS.ACCOUNTS_PAYABLE,
-      credit: round2(args.inventoryValue),
-      memo,
-      vendorId: args.vendorId,
-    },
-  ];
-}
+
 
 /** Standard aging buckets, matching QuickBooks' A/R and A/P summaries. */
-export const AGING_BUCKETS = [
-  { label: "Current", min: -Infinity, max: 0 },
-  { label: "1 - 30", min: 1, max: 30 },
-  { label: "31 - 60", min: 31, max: 60 },
-  { label: "61 - 90", min: 61, max: 90 },
-  { label: "> 90", min: 91, max: Infinity },
-] as const;
 
-export type AgingBucketLabel = (typeof AGING_BUCKETS)[number]["label"];
-
-export function agingBucket(dueDate: Date | null, asOf = new Date()): AgingBucketLabel {
-  if (!dueDate) return "Current";
-  const days = Math.floor(
-    (asOf.getTime() - dueDate.getTime()) / 86_400_000,
-  );
-  for (const bucket of AGING_BUCKETS) {
-    if (days >= bucket.min && days <= bucket.max) return bucket.label;
-  }
-  return "Current";
-}

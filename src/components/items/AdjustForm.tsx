@@ -182,22 +182,22 @@ export function AdjustForm({ canViewCost }: { canViewCost: boolean }) {
 
       <div className="p-2 space-y-2">
         <div className="border border-qb-line bg-qb-chromeAlt p-2 flex flex-wrap gap-4 items-start">
-          <QbField label="Date" htmlFor="adjDate" labelWidth={60}>
+          <QbField label="Date" htmlFor="adjDate" labelWidth={90}>
             <QbInput
               id="adjDate"
               type="date"
               value={adjustmentDate}
               onChange={(e) => setAdjustmentDate(e.target.value)}
-              className="max-w-[140px]"
+              className="max-w-[210px]"
             />
           </QbField>
           <div className="flex-1 min-w-[320px]">
-            <QbField label="Reason" htmlFor="adjReason" labelWidth={60} required>
+            <QbField label="Reason" htmlFor="adjReason" labelWidth={90} required>
               <QbSelect
                 id="adjReason"
                 value={reason}
                 onChange={(e) => setReason(e.target.value)}
-                className="max-w-[300px]"
+                className="max-w-[450px]"
               >
                 {REASONS.map((r) => (
                   <option key={r} value={r}>
@@ -208,7 +208,7 @@ export function AdjustForm({ canViewCost }: { canViewCost: boolean }) {
               </QbSelect>
             </QbField>
             {reason === "__other" ? (
-              <QbField label="" labelWidth={60} className="pt-1">
+              <QbField label="" labelWidth={90} className="pt-1">
                 <QbInput
                   value={customReason}
                   onChange={(e) => setCustomReason(e.target.value)}
@@ -230,19 +230,19 @@ export function AdjustForm({ canViewCost }: { canViewCost: boolean }) {
             <table className="qb-grid">
               <thead>
                 <tr>
-                  <th style={{ width: 120 }}>Item</th>
+                  <th style={{ width: 189 }}>Item</th>
                   <th>Description</th>
-                  <th style={{ width: 46 }}>Bin</th>
-                  <th style={{ width: 70 }} className="text-right">System</th>
-                  <th style={{ width: 80 }} className="text-right">Counted</th>
-                  <th style={{ width: 70 }} className="text-right">Difference</th>
+                  <th style={{ width: 74 }}>Bin</th>
+                  <th style={{ width: 111 }} className="text-right">System</th>
+                  <th style={{ width: 128 }} className="text-right">Counted</th>
+                  <th style={{ width: 111 }} className="text-right">Difference</th>
                   {canViewCost ? (
                     <>
-                      <th style={{ width: 72 }} className="text-right">Unit Cost</th>
-                      <th style={{ width: 90 }} className="text-right">Value Change</th>
+                      <th style={{ width: 115 }} className="text-right">Unit Cost</th>
+                      <th style={{ width: 142 }} className="text-right">Value Change</th>
                     </>
                   ) : null}
-                  <th style={{ width: 34 }}>&nbsp;</th>
+                  <th style={{ width: 57 }}>&nbsp;</th>
                 </tr>
               </thead>
               <tbody>
