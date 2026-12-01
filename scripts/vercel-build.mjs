@@ -110,6 +110,27 @@ if (blocked) {
   say(DIM + "skipping migrations — MIGRATE_ON_BUILD=0" + RESET);
 } else if (isProduction || forced) {
   say("applying migrations " + DIM + (forced ? "(MIGRATE_ON_BUILD=1)" : "(production deployment)") + RESET);
+  /*
+   * One-time baseline. A database first created with `prisma db push` has
+   * the tables but no migration history, so `migrate deploy` fails on the
+   * first migration with "already exists" (P3018). Set MIGRATE_BASELINE to
+   * a comma-separated list of migration names to record as already applied,
+   * deploy once, then remove the variable.
+   */
+  const baseline = (process.env.MIGRATE_BASELINE ?? "")
+    .split(",")
+    .map((s) => s.trim())
+    .filter(Boolean);
+  for (const name of baseline) {
+    say("baseline: marking " + name + " as applied");
+    const res = spawnSync("npx", ["prisma", "migrate", "resolve", "--applied", name], {
+      stdio: "inherit",
+      env: process.env,
+    });
+    if (res.status !== 0) {
+      say(DIM + "baseline: " + name + " left unchanged (already recorded?)" + RESET);
+    }
+  }
   run("prisma migrate deploy", "npx", ["prisma", "migrate", "deploy"]);
 } else if (onVercel) {
   say(DIM + "skipping migrations — " + env + " deployment." + RESET);
