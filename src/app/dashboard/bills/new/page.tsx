@@ -4,6 +4,7 @@ import { PERM } from "@/lib/permissions";
 import { prisma } from "@/lib/db";
 import { num, sumMoney } from "@/lib/money";
 import { BillForm, type UnbilledReceipt } from "@/components/purchasing/BillForm";
+import { BillsHeader } from "@/components/purchasing/BillsHeader";
 import { QbWindow, QbBanner } from "@/components/qb/Ui";
 
 import { IconBill } from "@/components/qb/icons";
@@ -34,7 +35,18 @@ export default async function NewBillPage({
   const [vendors, expenseAccounts, terms, receipts] = await Promise.all([
     prisma.vendor.findMany({
       where: { isActive: true },
-      select: { id: true, companyName: true, termsId: true },
+      select: {
+        id: true,
+        vendorNo: true,
+        companyName: true,
+        termsId: true,
+        address1: true,
+        city: true,
+        state: true,
+        postalCode: true,
+        phone: true,
+        email: true,
+      },
       orderBy: { companyName: "asc" },
     }),
     prisma.account.findMany({
@@ -45,7 +57,11 @@ export default async function NewBillPage({
       select: { id: true, number: true, name: true },
       orderBy: { number: "asc" },
     }),
-    prisma.terms.findMany({ select: { id: true, name: true }, orderBy: { netDays: "asc" } }),
+    prisma.terms.findMany({
+      where: { isActive: true },
+      select: { id: true, name: true, netDays: true },
+      orderBy: { netDays: "asc" },
+    }),
     prisma.receipt.findMany({
       where: { isBilled: false },
       orderBy: { receivedDate: "desc" },
@@ -73,8 +89,8 @@ export default async function NewBillPage({
     vendorName: r.po.vendor.companyName,
     total: sumMoney(r.lines.map((l) => l.amount)),
     lines: r.lines.map((l) => ({
-      description:
-        (l.poLine.sku ? l.poLine.sku + " - " : "") + l.poLine.description,
+      sku: l.poLine.sku,
+      description: l.poLine.description,
       quantity: num(l.quantity),
       unitCost: num(l.unitCost),
       amount: num(l.amount),
@@ -82,12 +98,33 @@ export default async function NewBillPage({
   }));
 
   return (
-    <BillForm
-      vendors={vendors}
-      expenseAccounts={expenseAccounts}
-      terms={terms}
-      unbilledReceipts={unbilled}
-      preselectedReceiptId={params.receiptId ?? null}
-    />
+    <div className="space-y-4">
+      <BillsHeader
+        active="enter"
+        canEnter
+        canPay={user.permissions.includes(PERM.PURCHASING_PAY_BILL)}
+      />
+      <BillForm
+        vendors={vendors.map((v) => ({
+          id: v.id,
+          vendorNo: v.vendorNo,
+          companyName: v.companyName,
+          termsId: v.termsId,
+          address:
+            [v.address1, [v.city, v.state].filter(Boolean).join(", "), v.postalCode]
+              .filter(Boolean)
+              .join("  ") || null,
+          phone: v.phone,
+          email: v.email,
+        }))}
+        expenseAccounts={expenseAccounts}
+        terms={terms}
+        unbilledReceipts={unbilled}
+        preselectedReceiptId={params.receiptId ?? null}
+        canPay={user.permissions.includes(PERM.PURCHASING_PAY_BILL)}
+        canCheque={user.permissions.includes(PERM.BANKING_WRITE_CHEQUE)}
+        canCredit={user.permissions.includes(PERM.PURCHASING_VENDOR_CREDIT)}
+      />
+    </div>
   );
 }

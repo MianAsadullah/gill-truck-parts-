@@ -82,9 +82,9 @@ const { ctx: acctCtx, page } = await ctxFor("acct");
 const apBeforeBill = await balanceOf("2000");
 
 await page.goto(BASE + "/dashboard/bills/new", { waitUntil: "networkidle" });
-await page.click("text=Expense bill (no inventory)").catch(() => {});
+// A bill with no receipt chosen is an expense bill; that is the default.
 await page.waitForTimeout(300);
-const vendorSel = page.locator("select").first();
+const vendorSel = page.locator('select[aria-label="Vendor"]');
 const vendorNames = await vendorSel.locator("option").allTextContents();
 const targetVendor = vendorNames.find((v) => /Cummins/.test(v)) ?? vendorNames[1];
 await vendorSel.selectOption({ label: targetVendor });
@@ -311,9 +311,9 @@ await page.screenshot({ path: SHOTS + "/11-final-register.png" });
 
 // A fresh payable to aim at.
 await page.goto(BASE + "/dashboard/bills/new", { waitUntil: "networkidle" });
-await page.click("text=Expense bill (no inventory)").catch(() => {});
+// A bill with no receipt chosen is an expense bill; that is the default.
 await page.waitForTimeout(300);
-await page.locator("select").first().selectOption({ label: targetVendor });
+await page.locator('select[aria-label="Vendor"]').selectOption({ label: targetVendor });
 await page.fill('input[placeholder="vendor\'s number"]', "DUP-TEST-001");
 await page.locator('select[aria-label="Expense account for line 1"]').selectOption({ index: 1 });
 await page.fill('input[aria-label="Description for line 1"]', "Double payment probe");

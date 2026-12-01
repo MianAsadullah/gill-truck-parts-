@@ -106,14 +106,14 @@ const browser = await chromium.launch();
   await login(page, "acct");
 
   await page.goto(BASE + "/dashboard/bills/new", { waitUntil: "domcontentloaded" });
-  await page.waitForSelector('input[name="billmode"]', { timeout: 20000 });
+  await page.waitForSelector('select[aria-label="Receive / Bill Against"]', { timeout: 20000 });
 
   const billHtml = await page.content();
   check("bill form warns it will not post the ledger again",
     billHtml.includes("waiting") );
 
   // Select the unbilled receipt
-  const receiptSelect = page.locator("select").first();
+  const receiptSelect = page.locator('select[aria-label="Receive / Bill Against"]');
   await receiptSelect.selectOption({ index: 1 });
   await page.waitForTimeout(500);
 

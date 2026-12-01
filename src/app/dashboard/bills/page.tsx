@@ -7,6 +7,7 @@ import { formatMoney, num, sumMoney } from "@/lib/money";
 import { QbWindow, QbBanner, QbEmpty, QbButton, QbPill } from "@/components/qb/Ui";
 import { IconBill } from "@/components/qb/icons";
 import { PayBillsForm, type PayableBill } from "@/components/purchasing/PayBillsForm";
+import { BillsHeader } from "@/components/purchasing/BillsHeader";
 
 export const metadata = { title: "Bills" };
 
@@ -82,7 +83,12 @@ export default async function BillsPage({
       balanceDue: num(b.balanceDue),
     }));
 
-    return <PayBillsForm bills={payable} bankAccounts={bankAccounts} />;
+    return (
+      <div className="space-y-4">
+        <BillsHeader active="pay" canEnter={canEnter} canPay={canPay} />
+        <PayBillsForm bills={payable} bankAccounts={bankAccounts} />
+      </div>
+    );
   }
 
   const bills = await prisma.bill.findMany({
@@ -98,6 +104,8 @@ export default async function BillsPage({
   const outstanding = sumMoney(bills.map((b) => b.balanceDue));
 
   return (
+    <div className="space-y-4">
+    <BillsHeader active="list" canEnter={canEnter} canPay={canPay} />
     <QbWindow icon={<IconBill />}
       title="Bills"
       subtitle={"— " + bills.length + " shown"}
@@ -220,5 +228,6 @@ export default async function BillsPage({
         </table>
       )}
     </QbWindow>
+    </div>
   );
 }
