@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { cn } from "@/lib/cn";
-import type { IconName } from "@/components/qb/IconBar";
+import type { IconName } from "@/components/qb/icon-names";
 
 /**
  * The QuickBooks Home Page workflow diagram.

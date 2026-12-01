@@ -330,20 +330,7 @@
     @apply bg-qb-errBg border-qb-red;
   }
 
-  /* ──────────────────────────────────────────────────────── Menu bar */
-
-  .qb-menubar {
-    @apply bg-qb-menu border-b border-qb-border h-[62px] flex items-center
-           text-qb select-none;
-  }
-  .qb-menubar-item {
-    @apply px-3 h-[38px] flex items-center rounded-qb cursor-pointer
-           text-qb-ink font-medium transition-colors duration-qb;
-  }
-  .qb-menubar-item:hover,
-  .qb-menubar-item-open {
-    @apply bg-qb-menuHover text-qb-blue;
-  }
+  /* ───────────────────────────────────────────────────── Dropdowns */
 
   .qb-dropdown {
     @apply absolute bg-white rounded-qb-lg shadow-qb-dropdown py-1.5
@@ -364,39 +351,23 @@
     @apply my-1.5 border-t border-qb-line;
   }
 
-  /* ─────────────────────────────────────────────── Navigation rail */
+  /* ──────────────────────────────────────────────────────── Sidebar */
 
-  .qb-iconbar {
-    @apply bg-qb-rail text-qb-barText flex flex-col select-none;
+  /* A thin, quiet scrollbar for when every group is open on a short screen. */
+  .qb-sidebar-scroll {
+    scrollbar-width: thin;
+    scrollbar-color: rgba(255, 255, 255, 0.16) transparent;
   }
-  .qb-iconbar-section {
-    @apply text-qb-xs font-semibold uppercase tracking-[0.08em]
-           text-white/40 px-5 pt-5 pb-2;
+  .qb-sidebar-scroll::-webkit-scrollbar {
+    width: 6px;
   }
-  .qb-iconbar-item {
-    @apply flex items-center gap-2.5 mx-2.5 px-3 h-[46px] rounded-qb text-qb
-           font-medium cursor-pointer text-qb-barText
-           transition-colors duration-qb;
+  .qb-sidebar-scroll::-webkit-scrollbar-track {
+    background: transparent;
   }
-  .qb-iconbar-item:hover {
-    @apply bg-qb-barHover text-white;
-  }
-  .qb-iconbar-item-active {
-    @apply bg-qb-barActive text-white font-semibold
-           shadow-[0_2px_8px_-2px_rgba(37,99,235,0.6)];
-  }
-
-  /* ───────────────────────────────────────────────────── Status bar */
-
-  .qb-statusbar {
-    @apply bg-white border-t border-qb-border h-[40px] flex items-center
-           text-qb-xs text-qb-inkMuted select-none px-1;
-  }
-  .qb-statusbar-cell {
-    @apply px-3 h-full flex items-center gap-1.5;
-  }
-  .qb-statusbar-cell + .qb-statusbar-cell {
-    @apply border-l border-qb-line;
+  .qb-sidebar-scroll::-webkit-scrollbar-thumb {
+    background: rgba(255, 255, 255, 0.16);
+    border-radius: 3px;
+    border: 0;
   }
 
   /* ──────────────────────────────────────────────────────── Feedback */
@@ -482,6 +453,12 @@
     overflow: visible !important;
     background: #fff !important;
     font-size: 11pt;
+  }
+  .qb-canvas {
+    overflow: visible !important;
+    border-radius: 0 !important;
+    background: #fff !important;
+    padding: 0 !important;
   }
   .qb-print-sheet {
     box-shadow: none !important;

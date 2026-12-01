@@ -242,7 +242,7 @@ src/
     globals.css          the QuickBooks design system (see below)
     login/               sign-in window
     dashboard/
-      layout.tsx         menu bar + icon bar + status bar, shortcuts filtered by permission
+      layout.tsx         header + sidebar, navigation filtered by permission
       page.tsx           home workflow diagram
       invoices/          list, new, [id], [id]/print
       [...slug]/         not-found window for unknown addresses
@@ -323,9 +323,9 @@ current.
 Two product names appear and they are not interchangeable
 (`src/lib/branding.ts`):
 
-- **Xalovo ERP** — the software. Navigation rail, browser title, sign-in.
+- **Xalovo ERP** — the software. Header wordmark, browser title, sign-in.
 - **Gill Truck Parts** — whose books these are, from `CompanySettings`.
-  Status bar, and every document a customer receives.
+  The header's company switcher, and every document a customer receives.
 
 Rebranding the product therefore never touches a printed invoice, and
 onboarding a second company never touches the chrome.
@@ -346,12 +346,18 @@ keep the class hooks they select on.
 
 ### The language
 
-- **Navigation rail** — deep navy (`#0B1F3D`), full height, product mark at
-  the top and the signed-in user at the bottom. The active route is a filled
-  blue pill: the single strong accent, so "where am I" is answered without
-  reading. Collapses to 68px icons; the preference persists per browser.
-- **Menu bar** — white, 56px, with the rail toggle, the QuickBooks menus,
-  search, notifications and a user chip.
+- **Header** — 57px across the full width, a navy-to-blue gradient. The
+  Xalovo ERP wordmark, the company whose books are open, global search
+  (Ctrl + K) that jumps to a page or searches customers, invoices, items,
+  POs and vendors, a bell listing what is overdue, keyboard-shortcut help,
+  and the signed-in user.
+- **Sidebar** — deep navy (`#0A1E40`), 203px, beneath the header. Dashboard,
+  Customers, Vendors and Settings are single links; Inventory, Sales,
+  Purchases, Core & Warranty, Reports and Accounting are groups that open in
+  place. The group holding the current page opens itself with a solid blue
+  header, and the page is a brighter blue pill inside it. Every link is
+  filtered by permission on the server. Sizes and colours were measured from
+  the approved mockup at 1672px wide.
 - **Document window** — a white card with a vivid blue gradient header band
   (`#2563EB → #1E40AF`), an icon tile, and white pill buttons for the
   document's own actions (`variant="onTitle"`).
