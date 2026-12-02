@@ -146,6 +146,7 @@ export default async function SettingsPage() {
                 fiscalYearStartMonth: company?.fiscalYearStartMonth ?? 1,
                 allowPriceOverride: company?.allowPriceOverride ?? true,
                 defaultTaxCodeId: company?.defaultTaxCodeId ?? null,
+                currencyCode: company?.currencyCode ?? "USD",
               }}
               taxCodes={taxCodes.map((t) => ({
                 id: t.id, code: t.code, name: t.name, rate: num(t.rate),

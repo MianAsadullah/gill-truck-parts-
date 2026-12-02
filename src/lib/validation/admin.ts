@@ -37,6 +37,13 @@ export const companySettingsSchema = z.object({
    */
   allowPriceOverride: z.boolean(),
   defaultTaxCodeId: z.string().nullable().default(null),
+  /** Shown beside money on bills and payables, e.g. "Total (CAD)". */
+  currencyCode: z
+    .string()
+    .trim()
+    .toUpperCase()
+    .regex(/^[A-Z]{3}$/, "Use a three-letter currency code, such as CAD or USD.")
+    .default("USD"),
 });
 
 export type CompanySettingsValues = z.infer<typeof companySettingsSchema>;

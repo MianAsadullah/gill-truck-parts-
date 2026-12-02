@@ -27,8 +27,10 @@ application. See [Verification](#verification).
 | **Vendors** | `/dashboard/vendors` | Balances, terms, PO/bill/part counts |
 | **Purchase Orders** | `/dashboard/purchase-orders`, `/new`, `/[id]` | Raise, issue, close short, cancel; quantity-on-order tracking |
 | **Receiving** | `/dashboard/purchase-orders/[id]/receive` | Partial receipts, per-line landed cost, **live weighted-average cost preview**, posts DR Inventory / CR A/P |
-| **Bills** | `/dashboard/bills`, `/new` | Bills against item receipts (no double posting) or free-form expense bills |
-| **Pay Bills** | `/dashboard/bills?filter=unpaid` | Multi-vendor payment run, pay-all / pay-overdue, per-vendor documents |
+| **Enter Bill** | `/dashboard/bills/new` | Bills against item receipts (no double posting), stock received on the bill, and expense lines in one grid; per-line tax (HST is claimed to 1350 as an input tax credit, other codes are added to cost); drafts that post nothing; PDF/image attachments; Save, Pay Bill or Print Cheque straight from the form |
+| **Bill List** | `/dashboard/bills`, `/[id]` | Every bill with search, vendor / date / status / location / payment-method filters, sortable columns, CSV export and print |
+| **Pay Bills** | `/dashboard/bills?filter=unpaid` | Multi-vendor payment run by cheque or bank transfer, supplier credits applied first, one payment per vendor; the cheque number comes from the chequebook and is used up |
+| **Vendor Activity** | `/dashboard/bills/activity?vendor=` | One supplier's bills, payments, credits, receipts and POs with a running balance; credit limit, terms and preferred payment editable in place |
 | **Returns / Credit Memos** | `/dashboard/credit-memos`, `/new`, `/[id]` | Return a part (restocked or scrapped, per line), credit at the price it was sold for, apply the credit against open invoices, void with full reversal |
 | **Core Deposits** | `/dashboard/cores` | Register of refundable deposits on rebuildable units — billed automatically when the part is sold, credited when the old core comes back, written off when it does not |
 | **Warranty Claims** | `/dashboard/warranty`, `/new`, `/[id]` | Raised from the invoice line that sold the part; approving for credit raises and posts the credit memo in one step; the supplier side is tracked as an expectation |

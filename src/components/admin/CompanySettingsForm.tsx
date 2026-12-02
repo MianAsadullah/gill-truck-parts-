@@ -59,6 +59,11 @@ export function CompanySettingsForm({
           <QbInput value={form.taxId ?? ""} onChange={(e) => set("taxId", e.target.value || null)}
             className="max-w-[240px] font-qbMono" aria-label="Tax ID" />
         </QbField>
+        <QbField label="Currency" labelWidth={160}>
+          <QbInput value={form.currencyCode} maxLength={3}
+            onChange={(e) => set("currencyCode", e.target.value.toUpperCase())}
+            className="max-w-[90px] font-qbMono uppercase" aria-label="Currency" />
+        </QbField>
         <QbField label="Address" labelWidth={160}>
           <QbInput value={form.address1 ?? ""} onChange={(e) => set("address1", e.target.value || null)}
             className="max-w-[380px]" aria-label="Address" />

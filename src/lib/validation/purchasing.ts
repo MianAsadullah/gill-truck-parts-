@@ -128,48 +128,78 @@ export type ReceiveFormValues = z.infer<typeof receiveFormSchema>;
 
 /* ──────────────────────────────────────────────────────────── bills ───── */
 
+export const billLineKinds = ["RECEIPT", "ITEM", "EXPENSE"] as const;
+
 export const billLineSchema = z.object({
-  key: z.string(),
-  lineNo: z.number().int().positive(),
-  /** Expense bills post to an account; inventory bills come from a receipt. */
-  accountId: z.string().nullable(),
-  description: z.string().trim().min(1, "Description is required").max(300),
-  quantity: z.number().finite().min(0),
-  unitCost: z.number().finite().min(0, "Cost cannot be negative"),
+  key: z.string().optional(),
+  /**
+   * RECEIPT lines are copied from the chosen item receipt (only their tax
+   * code is taken from the form; quantities and costs come from the
+   * receipt). ITEM lines bring stock in on the bill itself. EXPENSE lines
+   * are coded to an account.
+   */
+  kind: z.enum(billLineKinds),
+  receiptLineId: z.string().nullable().default(null),
+  productId: z.string().nullable().default(null),
+  accountId: z.string().nullable().default(null),
+  description: z.string().trim().max(300),
+  quantity: z.number().finite("Enter a valid quantity."),
+  unitCost: z.number().finite("Enter a valid cost."),
+  taxCodeId: z.string().nullable().default(null),
 });
 
 export type BillLineValues = z.infer<typeof billLineSchema>;
 
 export const billFormSchema = z
   .object({
+    /** Set when re-saving or posting an existing draft. */
+    id: z.string().nullable().default(null),
+    /** "draft" saves without posting anything; "post" books it. */
+    mode: z.enum(["draft", "post"]).default("post"),
     vendorId: z.string().min(1, "Select a vendor"),
     billNo: z.string().trim().min(1, "Enter the vendor's invoice number").max(60),
     billDate: isoDate,
     dueDate: isoDateOrEmpty,
     termsId: z.string().nullable(),
     memo: z.string().trim().max(500).nullable(),
+    notes: z.string().trim().max(2000).nullable().default(null),
     /**
-     * When set, this bill settles an existing item receipt. The inventory and
-     * A/P were already posted by the receipt, so the bill only links and
-     * marks it billed — it does NOT post again.
+     * When set, this bill settles an existing item receipt. The receipt
+     * already posted its value to Inventory and A/P, so only what the bill
+     * adds on top (expense lines, stock lines, tax) is posted.
      */
     receiptId: z.string().nullable(),
-    lines: z.array(billLineSchema),
+    lines: z.array(billLineSchema).max(300, "A bill can have at most 300 lines."),
   })
   .superRefine((form, ctx) => {
-    if (!form.receiptId && form.lines.length === 0) {
+    const ownLines = form.lines.filter((l) => l.kind !== "RECEIPT");
+    if (!form.receiptId && ownLines.length === 0) {
       ctx.addIssue({
         code: z.ZodIssueCode.custom,
         path: ["lines"],
-        message: "Add at least one expense line, or select an item receipt.",
+        message: "Add at least one line, or select an item receipt.",
       });
     }
     for (const [i, line] of form.lines.entries()) {
-      if (!line.accountId) {
+      if (line.kind === "EXPENSE" && !line.accountId) {
         ctx.addIssue({
           code: z.ZodIssueCode.custom,
           path: ["lines", i, "accountId"],
           message: "Choose an expense account.",
+        });
+      }
+      if (line.kind === "ITEM" && !line.productId) {
+        ctx.addIssue({
+          code: z.ZodIssueCode.custom,
+          path: ["lines", i, "productId"],
+          message: "Choose the item being received.",
+        });
+      }
+      if (line.kind === "ITEM" && line.quantity <= 0) {
+        ctx.addIssue({
+          code: z.ZodIssueCode.custom,
+          path: ["lines", i, "quantity"],
+          message: "Stock received on a bill needs a quantity above zero.",
         });
       }
     }
@@ -182,6 +212,19 @@ export const payBillsSchema = z
     paymentDate: isoDate,
     bankAccountId: z.string().min(1, "Choose the account to pay from"),
     method: z.enum(["CHECK", "ACH", "CREDIT_CARD", "CASH", "OTHER"]),
+    /**
+     * The chequebook a CHECK payment is written from. When the reference is
+     * that chequebook's next number, the number is used up so a printed
+     * cheque can never be issued with it again.
+     */
+    chequeBookId: z.string().nullable().default(null),
+    /**
+     * Supplier credits to set against the selected bills before any money
+     * moves, oldest first, up to this amount. Zero applies none.
+     */
+    creditCap: z.number().finite().min(0).default(0),
+    /** True when only credits settle the bills and no payment is made. */
+    creditsOnly: z.boolean().default(false),
     referenceNo: z.string().trim().max(40).nullable(),
     memo: z.string().trim().max(500).nullable(),
     payments: z

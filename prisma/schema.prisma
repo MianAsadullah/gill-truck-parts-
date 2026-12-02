@@ -440,7 +440,15 @@ model TaxCode {
   rate     Decimal @db.Decimal(7, 6) // 0.072500 = 7.25%
   agency   String?
   isActive Boolean @default(true)
+  /// Where tax PAID on a purchase under this code is debited. Set, the tax
+  /// is recoverable (an input tax credit, e.g. HST) and sits as an asset
+  /// until the return claims it back. Null, the tax is a cost: it is added
+  /// to the expense or the stock it was paid on, which is the US sales-tax
+  /// treatment.
+  purchaseAccountId String?
 
+  purchaseAccount Account?   @relation("TaxCodePurchaseAccount", fields: [purchaseAccountId], references: [id])
+  billLines       BillLine[]
   customers   Customer[]
   invoices    Invoice[]
   creditMemos CreditMemo[]
@@ -622,6 +630,11 @@ model Vendor {
   termsId     String?
   accountNo   String? // our account number with them
   balance     Decimal  @default(0) @db.Decimal(14, 4)
+  /// How much this supplier will let us owe them. Null means no limit was
+  /// agreed, which is different from a limit of zero.
+  creditLimit Decimal? @db.Decimal(14, 4)
+  /// How they prefer to be paid. Pre-selects the method on Pay Bills.
+  preferredPaymentMethod PaymentMethod?
   isActive    Boolean  @default(true)
   notes       String?
   createdAt   DateTime @default(now())
@@ -651,6 +664,9 @@ enum POStatus {
 model PurchaseOrder {
   id           String    @id @default(cuid())
   poNumber     String    @unique
+  /// Where the stock is delivered.
+  locationId String?
+  location   Location? @relation(fields: [locationId], references: [id])
   vendorId     String
   orderDate    DateTime  @default(now())
   expectedDate DateTime?
@@ -738,6 +754,8 @@ model ReceiptLine {
 }
 
 enum BillStatus {
+  /// Saved but not posted: no ledger entry, no stock movement, no balance.
+  DRAFT
   OPEN
   PARTIALLY_PAID
   PAID
@@ -755,6 +773,12 @@ model Bill {
   termsId   String?
   status    BillStatus @default(OPEN)
   memo      String?
+  /// Internal notes. Unlike the memo, never printed on a cheque stub.
+  notes     String?
+  locationId String?
+  /// Who saved it first, and when it was posted. A draft has no postedAt.
+  createdById String?
+  postedAt    DateTime?
 
   subtotal   Decimal @db.Decimal(14, 4)
   taxTotal   Decimal @default(0) @db.Decimal(14, 4)
@@ -775,28 +799,86 @@ model Bill {
   chequeLines              ChequeLine[]
   vendorCredits            VendorCredit[]
   vendorCreditApplications VendorCreditApplication[]
+  location                 Location?                 @relation(fields: [locationId], references: [id])
+  attachments              BillAttachment[]
 
   @@unique([vendorId, billNo])
   @@index([status])
   @@map("bills")
 }
 
+enum BillLineKind {
+  /// Copied from an item receipt. Already in Inventory and A/P.
+  RECEIPT
+  /// Stock received on the bill itself, with no receipt.
+  ITEM
+  /// Coded straight to an expense (or any non-control) account.
+  EXPENSE
+}
+
 model BillLine {
-  id          String  @id @default(cuid())
-  billId      String
-  lineNo      Int
-  productId   String?
-  accountId   String?
-  description String
-  quantity    Decimal @default(1) @db.Decimal(14, 4)
-  unitCost    Decimal @db.Decimal(14, 4)
-  amount      Decimal @db.Decimal(14, 4)
+  id            String       @id @default(cuid())
+  billId        String
+  lineNo        Int
+  kind          BillLineKind @default(EXPENSE)
+  productId     String?
+  receiptLineId String?
+  accountId     String?
+  description   String
+  quantity      Decimal      @default(1) @db.Decimal(14, 4)
+  unitOfMeasure String?
+  unitCost      Decimal      @db.Decimal(14, 4)
+  amount        Decimal      @db.Decimal(14, 4)
+  /// Snapshotted, like DocumentTaxLine: next year's rate must not rewrite
+  /// what this bill charged.
+  taxCodeId     String?
+  taxRate       Decimal      @default(0) @db.Decimal(7, 6)
+  taxAmount     Decimal      @default(0) @db.Decimal(14, 4)
+  /// True when the tax was an input tax credit rather than a cost.
+  taxRecoverable Boolean     @default(false)
 
   bill    Bill     @relation(fields: [billId], references: [id], onDelete: Cascade)
   account Account? @relation(fields: [accountId], references: [id])
+  taxCode TaxCode? @relation(fields: [taxCodeId], references: [id])
 
   @@unique([billId, lineNo])
   @@map("bill_lines")
+}
+
+/// A file kept with a bill: the vendor's invoice PDF, a photo of a packing
+/// slip. Stored in the database so it backs up and restores with the books.
+model BillAttachment {
+  id           String   @id @default(cuid())
+  billId       String
+  fileName     String
+  contentType  String
+  sizeBytes    Int
+  data         Bytes
+  uploadedById String?
+  createdAt    DateTime @default(now())
+
+  bill Bill @relation(fields: [billId], references: [id], onDelete: Cascade)
+
+  @@index([billId])
+  @@map("bill_attachments")
+}
+
+/// A place stock is kept and bills are booked to.
+model Location {
+  id        String   @id @default(cuid())
+  code      String   @unique
+  name      String
+  /// New documents land here unless something says otherwise.
+  isDefault Boolean  @default(false)
+  isActive  Boolean  @default(true)
+  createdAt DateTime @default(now())
+
+  bills          Bill[]
+  purchaseOrders PurchaseOrder[]
+  billPayments   BillPayment[]
+  vendorCredits  VendorCredit[]
+
+  @@map("locations")
 }
 
 // ──────────────────────────────────────────── ACCOUNTING / GENERAL LEDGER (ACC)
@@ -861,6 +943,7 @@ model Account {
   vendorCreditLines VendorCreditLine[] @relation("VendorCreditLineAccount")
   deposits          Deposit[]          @relation("DepositBankAccount")
   taxComponents     TaxComponent[]     @relation("TaxComponentAccount")
+  purchaseTaxCodes  TaxCode[]          @relation("TaxCodePurchaseAccount")
   documentTaxLines  DocumentTaxLine[]  @relation("DocumentTaxLineAccount")
   assetCostOf       FixedAsset[]       @relation("AssetCostAccount")
   assetAccumOf      FixedAsset[]       @relation("AssetAccumAccount")
@@ -1033,9 +1116,11 @@ model BillPayment {
   amount        Decimal       @db.Decimal(14, 4)
   bankAccountId String?
   memo          String?
+  locationId    String?
   createdById   String?
   createdAt     DateTime      @default(now())
 
+  location     Location?                @relation(fields: [locationId], references: [id])
   createdBy    User?                    @relation("BillPaymentCreatedBy", fields: [createdById], references: [id])
   applications BillPaymentApplication[]
   cheque       Cheque?
@@ -1128,6 +1213,8 @@ model CompanySettings {
   // with a manager code.
   allowPriceOverride   Boolean  @default(true)
   defaultTaxCodeId     String?
+  /// ISO code shown beside money on documents and totals, e.g. "CAD".
+  currencyCode         String   @default("USD")
   updatedAt            DateTime @updatedAt
 
   @@map("company_settings")
@@ -1673,6 +1760,8 @@ model VendorCredit {
   billId   String?
 
   creditDate DateTime           @default(now())
+  locationId String?
+  location   Location?          @relation(fields: [locationId], references: [id])
   reason     VendorCreditReason @default(RETURN_TO_VENDOR)
   status     VendorCreditStatus @default(DRAFT)
   memo       String?

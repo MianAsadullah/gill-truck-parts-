@@ -137,15 +137,17 @@ const browser = await chromium.launch();
 
   // --- pay it ---
   await page.goto(BASE + "/dashboard/bills?filter=unpaid", { waitUntil: "domcontentloaded" });
-  await page.waitForSelector('button:has-text("Pay All")', { timeout: 20000 });
-  await page.click('button:has-text("Pay All")');
+  const payBox = page.locator('input[aria-label="Pay bill ' + billNo + '"]');
+  await payBox.waitFor({ timeout: 20000 });
+  await payBox.check();
   await page.waitForTimeout(500);
 
   const payHtml = await page.content();
-  check("pay bills totals the selection", payHtml.includes("Total to pay"));
+  check("pay bills totals the selection", payHtml.includes("Total to Pay"));
+  check("pay bills offers a cheque number", (await page.inputValue("#pay-ref")).trim().length > 0);
   await page.screenshot({ path: OUT + "/14-pay-bills.png", fullPage: true });
 
-  await page.click('button:has-text("Pay Selected Bills")');
+  await page.click('button:has-text("Save Payment")');
   await page.waitForTimeout(3000);
   const paidHtml = await page.content();
   check("bill payment posted", paidHtml.includes("Payment posted"), "");

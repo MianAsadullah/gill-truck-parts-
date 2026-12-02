@@ -205,7 +205,8 @@ console.log("\n=== A/P AND PAYROLL RECONCILIATION ===");
 // Accounts Payable: the control account must equal what the bills say is
 // outstanding. Same discipline as the inventory valuation check.
 const openBills = await p.bill.findMany({
-  where: { status: { notIn: ["VOID"] } },
+  // A draft has posted nothing, so it owes nothing.
+  where: { status: { notIn: ["VOID", "DRAFT"] } },
   select: { balanceDue: true },
 });
 const billsOutstanding = openBills.reduce((s, b) => s + n(b.balanceDue), 0);
@@ -259,6 +260,41 @@ console.log(
   applicationDrift.length === 0
     ? "OK (" + billsWithApps.length + " bills)"
     : "DRIFT on " + applicationDrift.map((b) => b.billNo).join(", "),
+);
+
+// Each bill's lines and tax must add up to what it says it totals, or a
+// bill could owe a figure no line supports.
+const billsWithLines = await p.bill.findMany({
+  where: { status: { not: "VOID" } },
+  include: { lines: { select: { amount: true, taxAmount: true } } },
+});
+const arithmeticDrift = billsWithLines.filter((b) => {
+  const sub = b.lines.reduce((s, l) => s + n(l.amount), 0);
+  const tax = b.lines.reduce((s, l) => s + n(l.taxAmount), 0);
+  return (
+    Math.abs(sub - n(b.subtotal)) >= 0.005 ||
+    Math.abs(tax - n(b.taxTotal)) >= 0.005 ||
+    Math.abs(n(b.subtotal) + n(b.taxTotal) - n(b.total)) >= 0.005
+  );
+});
+console.log(
+  "CHECK each bill's lines and tax add up to its total:",
+  arithmeticDrift.length === 0
+    ? "OK (" + billsWithLines.length + " bills)"
+    : "DRIFT on " + arithmeticDrift.map((b) => b.billNo).join(", "),
+);
+
+// A draft has posted nothing: no balance due and no journal entry.
+const draftLeaks = await p.bill.findMany({
+  where: {
+    status: "DRAFT",
+    OR: [{ balanceDue: { not: 0 } }, { amountPaid: { not: 0 } }, { journalEntries: { some: {} } }],
+  },
+  select: { billNo: true },
+});
+console.log(
+  "CHECK draft bills have posted nothing:",
+  draftLeaks.length === 0 ? "OK" : "LEAK on " + draftLeaks.map((b) => b.billNo).join(", "),
 );
 
 

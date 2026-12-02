@@ -489,6 +489,9 @@ async function postChequeInTransaction(args: {
       if (bill.status === "VOID") {
         throw new ChequeBalanceError("Bill " + bill.billNo + " is void.");
       }
+      if (bill.status === "DRAFT") {
+        throw new ChequeBalanceError("Bill " + bill.billNo + " is a draft. Post it before paying it.");
+      }
       if (vendorId && bill.vendorId !== vendorId) {
         throw new ChequeBalanceError(
           "Bill " + bill.billNo + " belongs to a different vendor than this cheque.",

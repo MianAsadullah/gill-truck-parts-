@@ -161,7 +161,10 @@ ok(Math.abs(bankDelta - 1850) < 0.01, "bank fell by exactly 1,850.00 (was " + ba
 ok(await inBalance(), "trial balance still in balance");
 
 await page.goto(BASE + "/dashboard/bills", { waitUntil: "networkidle" });
-ok(/PAID/.test(await page.textContent("body")), "the bill now shows PAID");
+{
+  const row = (await page.locator("tr", { hasText: "SHOP-7781" }).first().textContent()) ?? "";
+  ok(/Paid/.test(row) && !/Partially Paid/.test(row), "the bill now shows Paid");
+}
 
 /* ═══════════════════ 5. detail + GL + printable ════════════════════ */
 await page.goto(BASE + "/dashboard/cheques", { waitUntil: "networkidle" });
@@ -273,7 +276,10 @@ ok(Math.abs(apBack - 1850) < 0.01, "voiding put 1,850.00 back into A/P (was " + 
 ok(await inBalance(), "trial balance in balance after void");
 
 await page.goto(BASE + "/dashboard/bills", { waitUntil: "networkidle" });
-ok(/OPEN|PARTIALLY/.test(await page.textContent("body")), "the bill is outstanding again");
+{
+  const row = (await page.locator("tr", { hasText: "SHOP-7781" }).first().textContent()) ?? "";
+  ok(/Open|Partially Paid|Overdue/.test(row), "the bill is outstanding again");
+}
 
 // A void must also retract the payment document, not just the bill's
 // amountPaid. Leaving the BillPayment behind made the vendor's payment

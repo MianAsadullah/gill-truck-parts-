@@ -48,6 +48,8 @@ const ACCOUNTS: AccountSeed[] = [
   { number: "1100", name: "Undeposited Funds", type: "ASSET", subType: "OTHER_CURRENT_ASSET", isSystem: true },
   { number: "1200", name: "Accounts Receivable", type: "ASSET", subType: "ACCOUNTS_RECEIVABLE", isSystem: true },
   { number: "1300", name: "Inventory Asset", type: "ASSET", subType: "INVENTORY", isSystem: true },
+  // HST paid on purchases, held until the return claims it back.
+  { number: "1350", name: "HST Recoverable (ITC)", type: "ASSET", subType: "OTHER_CURRENT_ASSET" },
   { number: "1400", name: "Prepaid Expenses", type: "ASSET", subType: "OTHER_CURRENT_ASSET" },
   { number: "1500", name: "Shop Equipment", type: "ASSET", subType: "FIXED_ASSET" },
   { number: "1510", name: "Delivery Vehicles", type: "ASSET", subType: "FIXED_ASSET" },
@@ -723,16 +725,32 @@ async function main() {
     { code: "CA-FRESNO", name: "Fresno County, CA", rate: 0.0825, agency: "CDTFA" },
     { code: "CA-KERN", name: "Kern County, CA", rate: 0.0725, agency: "CDTFA" },
     { code: "NON", name: "Non-Taxable / Resale", rate: 0, agency: "CDTFA" },
+    { code: "HST", name: "HST", rate: 0.13, agency: "CRA" },
   ];
+  // Codes whose tax, when PAID on a bill, is recoverable: debited to an
+  // input-tax asset instead of being added to the cost.
+  const PURCHASE_TAX_ACCOUNTS: Record<string, string> = { HST: "1350" };
   const taxIds = new Map<string, string>();
   for (const t of TAX_CODES) {
+    const purchaseNumber = PURCHASE_TAX_ACCOUNTS[t.code];
+    const purchaseAccountId = purchaseNumber
+      ? ((await prisma.account.findUnique({ where: { number: purchaseNumber }, select: { id: true } }))
+          ?.id ?? null)
+      : null;
     const row = await prisma.taxCode.upsert({
       where: { code: t.code },
-      update: { rate: t.rate, name: t.name },
-      create: t,
+      update: { rate: t.rate, name: t.name, purchaseAccountId },
+      create: { ...t, purchaseAccountId },
     });
     taxIds.set(t.code, row.id);
   }
+
+  /* ── locations ─────────────────────────────────────────────────────── */
+  await prisma.location.upsert({
+    where: { code: "MAIN" },
+    update: {},
+    create: { code: "MAIN", name: "Main Warehouse", isDefault: true },
+  });
   /* ── the jurisdictions each code is made of ──────────────────────── */
   //
   // 8.25% in Fresno is not one tax: it is 6.00% to the state, 0.25% to

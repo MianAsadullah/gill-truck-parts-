@@ -442,6 +442,9 @@ export async function applyVendorCredit(input: {
         if (bill.status === "VOID") {
           throw new VendorCreditError("Bill " + bill.billNo + " is void.");
         }
+        if (bill.status === "DRAFT") {
+          throw new VendorCreditError("Bill " + bill.billNo + " is a draft. Post it before applying credit to it.");
+        }
         if (app.amount > num(bill.balanceDue) + 0.005) {
           throw new VendorCreditError(
             "Cannot apply " + app.amount.toFixed(2) + " to bill " + bill.billNo +

@@ -95,11 +95,31 @@ export function VendorPanel({
   canPay: boolean;
 }) {
   const [filter, setFilter] = React.useState<Filter>("All");
+  const [collapsed, setCollapsed] = React.useState(false);
+
+  const heading = (
+    <div className="flex items-center justify-between px-4 py-3">
+      <h2 className="text-[19px] font-bold text-qb-ink">Vendor Details</h2>
+      <button
+        type="button"
+        aria-label={collapsed ? "Show vendor details" : "Hide vendor details"}
+        aria-expanded={!collapsed}
+        onClick={() => setCollapsed((c) => !c)}
+        className="flex h-8 w-8 items-center justify-center rounded-[6px] text-qb-ink hover:bg-qb-menuHover"
+      >
+        <BillIcon name={collapsed ? "chevronDown" : "chevronUp"} size={18} />
+      </button>
+    </div>
+  );
+
+  if (collapsed) {
+    return <aside className="rounded-[12px] border border-[#E2E8F0] bg-white shadow-[0_1px_3px_rgba(16,24,40,0.06)]">{heading}</aside>;
+  }
 
   if (!data) {
     return (
-      <aside className="rounded-qb-lg border border-qb-border bg-white shadow-qb-btn">
-        <h2 className="px-4 py-3 text-[17px] font-bold text-qb-ink">Vendor Details</h2>
+      <aside className="rounded-[12px] border border-[#E2E8F0] bg-white shadow-[0_1px_3px_rgba(16,24,40,0.06)]">
+        {heading}
         <p className="border-t border-qb-line px-4 py-6 text-[15px] text-qb-inkMuted">
           {loading
             ? "Loading vendor…"
@@ -114,12 +134,12 @@ export function VendorPanel({
   return (
     <aside
       className={
-        "rounded-qb-lg border border-qb-border bg-white shadow-qb-btn transition-opacity " +
+        "rounded-[12px] border border-[#E2E8F0] bg-white shadow-[0_1px_3px_rgba(16,24,40,0.06)] transition-opacity " +
         (loading ? "opacity-60" : "")
       }
       aria-busy={loading}
     >
-      <h2 className="px-4 py-3 text-[17px] font-bold text-qb-ink">Vendor Details</h2>
+      {heading}
 
       <div className="space-y-3 px-4 pb-4">
         <div className="flex items-start gap-3">
@@ -206,22 +226,22 @@ export function VendorPanel({
         {rows.length === 0 ? (
           <p className="px-4 pb-3 text-[14px] text-qb-inkMuted">Nothing recorded yet.</p>
         ) : (
-          <table className="w-full text-[13px]">
+          <table className="w-full table-fixed text-[12.5px]">
             <thead>
               <tr className="border-y border-qb-line bg-qb-chromeAlt text-left font-semibold text-qb-ink">
-                <th className="py-2 pl-4 pr-2">Date</th>
-                <th className="px-2 py-2">Type</th>
-                <th className="px-2 py-2">Ref No.</th>
-                <th className="px-2 py-2 text-right">Amount</th>
-                <th className="py-2 pl-2 pr-4 text-right">Balance</th>
+                <th className="w-[84px] py-2 pl-3 pr-1">Date</th>
+                <th className="w-[62px] px-1 py-2">Type</th>
+                <th className="px-1 py-2">Ref No.</th>
+                <th className="w-[76px] px-1 py-2 text-right">Amount</th>
+                <th className="w-[82px] py-2 pl-1 pr-3 text-right">Balance</th>
               </tr>
             </thead>
             <tbody>
               {rows.map((t) => (
                 <tr key={t.key} className="border-b border-qb-line last:border-b-0">
-                  <td className="whitespace-nowrap py-[7px] pl-4 pr-2">{shortDate(t.date)}</td>
-                  <td className="px-2 py-[7px]">{t.type}</td>
-                  <td className="max-w-[90px] truncate px-2 py-[7px]">
+                  <td className="whitespace-nowrap py-[7px] pl-3 pr-1">{shortDate(t.date)}</td>
+                  <td className="truncate px-1 py-[7px]">{t.type}</td>
+                  <td className="truncate px-1 py-[7px]">
                     {t.href ? (
                       <Link href={t.href} className="font-medium text-qb-blue hover:underline">
                         {t.refNo}
@@ -230,8 +250,8 @@ export function VendorPanel({
                       <span className="font-medium text-qb-blue">{t.refNo}</span>
                     )}
                   </td>
-                  <td className="px-2 py-[7px] text-right tabular-nums">{signed(t.amount)}</td>
-                  <td className="py-[7px] pl-2 pr-4 text-right tabular-nums">
+                  <td className="whitespace-nowrap px-1 py-[7px] text-right tabular-nums">{signed(t.amount)}</td>
+                  <td className="whitespace-nowrap py-[7px] pl-1 pr-3 text-right tabular-nums">
                     {signed(t.balance)}
                   </td>
                 </tr>
@@ -241,7 +261,7 @@ export function VendorPanel({
         )}
         <div className="px-4 py-3 text-right">
           <Link
-            href="/dashboard/vendors"
+            href={"/dashboard/bills/activity?vendor=" + data.id}
             className="inline-flex items-center gap-2 text-[14px] font-semibold text-qb-blue hover:underline"
           >
             View Full Vendor Activity
@@ -256,25 +276,29 @@ export function VendorPanel({
             icon="cart"
             label="Purchase Orders"
             count={data.related.purchaseOrders}
-            href="/dashboard/purchase-orders"
+            href={"/dashboard/purchase-orders?vendor=" + data.id}
           />
           <RelatedRow
             icon="doc"
             label="Receipts / Receive Inventory"
             count={data.related.receipts}
-            href="/dashboard/purchase-orders"
+            href={"/dashboard/bills/activity?vendor=" + data.id + "&type=Receipt"}
           />
           <RelatedRow
             icon="list"
             label="Open Bills"
             count={data.related.openBills}
-            href={canPay ? "/dashboard/bills?filter=unpaid" : "/dashboard/bills"}
+            href={
+              canPay
+                ? "/dashboard/bills?filter=unpaid&vendor=" + data.id
+                : "/dashboard/bills/activity?vendor=" + data.id + "&type=Bill"
+            }
           />
           <RelatedRow
             icon="refresh"
             label="Vendor Credits"
             count={data.related.vendorCredits}
-            href="/dashboard/vendor-credits"
+            href={"/dashboard/bills/activity?vendor=" + data.id + "&type=Credit"}
           />
         </div>
       </Section>
