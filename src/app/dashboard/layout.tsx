@@ -204,6 +204,7 @@ export default async function DashboardLayout({
 
   const nav: NavNode[] = [
     { kind: "link", label: "Dashboard", href: "/dashboard", icon: "dashboard", exact: true },
+    { kind: "link", label: "Alerts", href: "/dashboard/alerts", icon: "reports" },
     ...(can(PERM.SALES_VIEW)
       ? [{ kind: "link", label: "Customers", href: "/dashboard/customers", icon: "customers" } as const]
       : []),

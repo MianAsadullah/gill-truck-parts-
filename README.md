@@ -1781,6 +1781,34 @@ Worth recording, because none were visible from reading the code:
     failures in this project, it is fixed once as `followLink` in
     `tests/e2e/_ledger.mjs` rather than locally a fourth time.
 
+## Backup and recovery
+
+`npm run db:backup` takes a compressed `pg_dump` into `./backups`, then reads
+it back with `pg_restore --list` to prove it is usable. A dump that cannot be
+read back is deleted and the command exits non-zero, because a backup that has
+never been restorable is the usual way a backup routine turns out to be
+worthless. The newest 14 are kept (`-- --keep 30` to change it, `-- --out
+/path` to write elsewhere). Foreign files in that folder are never touched.
+
+Needs `pg_dump` and `pg_restore` on the machine, and uses `DIRECT_URL` when set
+(a transaction-mode pooler is the wrong thing to dump through). It cannot run
+inside a Vercel function; run it from a scheduled job on a machine you control,
+or rely on your database host's own backups as well. Dumps contain customer and
+financial data and are git-ignored; store them somewhere access-controlled.
+
+**Restoring is deliberately not scripted**, because it overwrites live data. Do
+it by hand, and rehearse it into a scratch database first:
+
+```bash
+createdb gill_restore_test
+pg_restore --no-owner --dbname gill_restore_test backups/gill-YYYYMMDD-HHMMSS.dump
+# point a throwaway DATABASE_URL at it and run `npm run verify`
+```
+
+Only restore over the live database (`--clean --if-exists`) once that rehearsal
+has passed. A backup you have never restored is a hope, not a backup: schedule
+the rehearsal.
+
 ## Deploying to Vercel
 
 The app runs on Vercel as a normal Next.js project. Four things need setting

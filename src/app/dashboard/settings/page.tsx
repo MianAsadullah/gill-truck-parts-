@@ -123,6 +123,13 @@ export default async function SettingsPage() {
             own tax rate, and a printed cheque its own company details.
           </QbBanner>
         ) : null}
+        {canAdmin ? (
+          <div className="text-qb">
+            <a href="/dashboard/settings/import" className="text-qb-blue hover:underline">
+              Import parts, customers and vendors from CSV…
+            </a>
+          </div>
+        ) : null}
 
         {canAdmin ? (
         <>
