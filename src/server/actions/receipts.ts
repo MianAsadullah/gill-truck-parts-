@@ -63,3 +63,54 @@ export async function logReceiptPrint(
   revalidatePath("/dashboard/invoices/" + invoice.id + "/receipt");
   return { ok: true, data: { label } };
 }
+
+/**
+ * The same control for a return receipt (the customer's proof that goods
+ * came back and a credit was given). A duplicate of this one is as usable for
+ * a false claim as a duplicate sales receipt, so the rules are identical.
+ */
+export async function logReturnReceiptPrint(
+  creditMemoId: string,
+): Promise<ActionResult<{ label: string }>> {
+  const user = await getCurrentUser();
+  if (!user) return { ok: false, error: "Your session has expired. Please sign in again." };
+  if (!user.permissions.includes(PERM.SALES_VIEW)) {
+    return { ok: false, error: "You do not have permission to print receipts." };
+  }
+
+  const memo = await prisma.creditMemo.findUnique({
+    where: { id: creditMemoId },
+    select: { id: true, creditMemoNo: true, status: true },
+  });
+  if (!memo) return { ok: false, error: "That credit memo no longer exists." };
+
+  const priorPrints = await prisma.auditLog.count({
+    where: { action: "PRINT", entity: "CreditMemo", entityId: memo.id, summary: { startsWith: "Return receipt" } },
+  });
+
+  const status: InvoiceStatusName = memo.status === "DRAFT" ? "DRAFT" : memo.status === "VOID" ? "VOID" : "OPEN";
+  const refusal = receiptRefusal({
+    status,
+    priorPrints,
+    mayReprint: user.permissions.includes(PERM.SALES_REPRINT_RECEIPT),
+  });
+  if (refusal) {
+    return {
+      ok: false,
+      error: refusal.replace("Finalize the invoice first", "Post the credit memo first").replace(/invoice/g, "credit memo"),
+    };
+  }
+
+  const label = receiptCopyLabel(priorPrints);
+  await writeAuditLog({
+    action: "PRINT",
+    entity: "CreditMemo",
+    entityId: memo.id,
+    summary: "Return receipt " + memo.creditMemoNo + " — " + label,
+    isSensitive: priorPrints > 0,
+    user,
+  });
+
+  revalidatePath("/dashboard/credit-memos/" + memo.id + "/receipt");
+  return { ok: true, data: { label } };
+}

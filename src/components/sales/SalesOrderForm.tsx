@@ -2,7 +2,7 @@
 
 import * as React from "react";
 import { useRouter } from "next/navigation";
-import { createSalesOrder } from "@/server/actions/sales-orders";
+import { createSalesOrder, updateSalesOrder } from "@/server/actions/sales-orders";
 import { QbButton, QbField, QbInput, QbBanner, QbFieldset } from "@/components/qb/Ui";
 
 interface CustomerHit {
@@ -24,15 +24,26 @@ const blank = (): Line => ({ sku: "", quantity: "1", rate: "" });
  * resolves the part, the price and the price floor; nothing typed here is
  * trusted for money.
  */
-export function SalesOrderForm() {
+export interface SalesOrderInitial {
+  id: string;
+  orderNo: string;
+  isQuote: boolean;
+  customer: CustomerHit;
+  expiresOn: string;
+  poNumber: string;
+  memo: string;
+  lines: Line[];
+}
+
+export function SalesOrderForm({ initial }: { initial?: SalesOrderInitial }) {
   const router = useRouter();
   const [query, setQuery] = React.useState("");
   const [hits, setHits] = React.useState<CustomerHit[]>([]);
-  const [customer, setCustomer] = React.useState<CustomerHit | null>(null);
-  const [lines, setLines] = React.useState<Line[]>([blank(), blank(), blank()]);
-  const [expiresOn, setExpiresOn] = React.useState("");
-  const [poNumber, setPoNumber] = React.useState("");
-  const [memo, setMemo] = React.useState("");
+  const [customer, setCustomer] = React.useState<CustomerHit | null>(initial?.customer ?? null);
+  const [lines, setLines] = React.useState<Line[]>(initial?.lines ?? [blank(), blank(), blank()]);
+  const [expiresOn, setExpiresOn] = React.useState(initial?.expiresOn ?? "");
+  const [poNumber, setPoNumber] = React.useState(initial?.poNumber ?? "");
+  const [memo, setMemo] = React.useState(initial?.memo ?? "");
   const [busy, setBusy] = React.useState(false);
   const [error, setError] = React.useState<string | null>(null);
   const [fieldErrors, setFieldErrors] = React.useState<Record<string, string>>({});
@@ -60,15 +71,18 @@ export function SalesOrderForm() {
     // Blank rows are dropped here, so keep each row's on-screen index to put
     // a server error back on the right row.
     const kept = lines.map((l, i) => ({ l, i })).filter(({ l }) => l.sku.trim() !== "");
-    const res = await createSalesOrder({
-      customerId: customer.id,
-      confirm,
-      expiresOn: confirm ? null : expiresOn || null,
-      poNumber, memo,
-      lines: kept.map(({ l }) => ({
-        sku: l.sku, quantity: Number(l.quantity), rate: l.rate.trim() === "" ? null : Number(l.rate),
-      })),
-    });
+    const payloadLines = kept.map(({ l }) => ({
+      sku: l.sku, quantity: Number(l.quantity), rate: l.rate.trim() === "" ? null : Number(l.rate),
+    }));
+    const res = initial
+      ? await updateSalesOrder(initial.id, { expiresOn: expiresOn || null, poNumber, memo, lines: payloadLines })
+      : await createSalesOrder({
+          customerId: customer.id,
+          confirm,
+          expiresOn: confirm ? null : expiresOn || null,
+          poNumber, memo,
+          lines: payloadLines,
+        });
     setBusy(false);
     if (!res.ok) {
       setError(res.error);
@@ -90,7 +104,7 @@ export function SalesOrderForm() {
           <div className="flex items-center gap-2 text-qb">
             <span className="font-bold">{customer.companyName}</span>
             <span className="font-qbMono text-qb-inkMuted">{customer.customerNo}</span>
-            <QbButton size="sm" onClick={() => { setCustomer(null); setQuery(""); }}>Change</QbButton>
+            {initial ? null : <QbButton size="sm" onClick={() => { setCustomer(null); setQuery(""); }}>Change</QbButton>}
           </div>
         ) : (
           <>
@@ -151,10 +165,18 @@ export function SalesOrderForm() {
       {error ? <QbBanner variant="err" title="Not saved">{error}</QbBanner> : null}
 
       <div className="flex justify-end gap-2">
-        <QbButton disabled={busy} onClick={() => save(false)}>Save as quote</QbButton>
-        <QbButton variant="primary" disabled={busy} onClick={() => save(true)}>
-          {busy ? "Saving…" : "Save as order (reserves stock)"}
-        </QbButton>
+        {initial ? (
+          <QbButton variant="primary" disabled={busy} onClick={() => save(!initial.isQuote)}>
+            {busy ? "Saving…" : "Save changes to " + initial.orderNo}
+          </QbButton>
+        ) : (
+          <>
+            <QbButton disabled={busy} onClick={() => save(false)}>Save as quote</QbButton>
+            <QbButton variant="primary" disabled={busy} onClick={() => save(true)}>
+              {busy ? "Saving…" : "Save as order (reserves stock)"}
+            </QbButton>
+          </>
+        )}
       </div>
     </div>
   );

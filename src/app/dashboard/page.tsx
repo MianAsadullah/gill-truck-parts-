@@ -25,7 +25,17 @@ export const metadata = { title: "Home" };
  * holding reports.view_inventory_valuation, and the query that computes it
  * does not even run otherwise.
  */
-export default async function DashboardHome() {
+const PERIODS = [
+  { key: "today", label: "Today" },
+  { key: "week", label: "This week" },
+  { key: "month", label: "This month" },
+] as const;
+
+export default async function DashboardHome({
+  searchParams,
+}: {
+  searchParams: Promise<{ period?: string }>;
+}) {
   const user = await getCurrentUser();
   if (!user) return null;
 
@@ -33,8 +43,15 @@ export default async function DashboardHome() {
   const showCost = can(PERM.INVENTORY_VIEW_COST);
   const showValuation = can(PERM.REPORTS_VIEW_INVENTORY_VALUATION);
 
+  // The sales panel can look at today, the week so far (from Monday) or the
+  // month so far. The name startOfToday is kept for the query below; it is
+  // the start of whichever period was chosen.
+  const requested = (await searchParams).period;
+  const period = PERIODS.find((p) => p.key === requested) ?? PERIODS[0];
   const startOfToday = new Date();
   startOfToday.setHours(0, 0, 0, 0);
+  if (period.key === "week") startOfToday.setDate(startOfToday.getDate() - ((startOfToday.getDay() + 6) % 7));
+  if (period.key === "month") startOfToday.setDate(1);
 
   const [
     openInvoices,
@@ -305,7 +322,18 @@ export default async function DashboardHome() {
               </table>
             </QbFieldset>
 
-            <QbFieldset legend="Today">
+            <QbFieldset legend={period.label}>
+              <div className="flex gap-2 text-qb-xs pb-1">
+                {PERIODS.map((p) =>
+                  p.key === period.key ? (
+                    <span key={p.key} className="font-bold">{p.label}</span>
+                  ) : (
+                    <Link key={p.key} href={"/dashboard?period=" + p.key} className="text-qb-blue hover:underline">
+                      {p.label}
+                    </Link>
+                  ),
+                )}
+              </div>
               <table className="qb-grid">
                 <tbody>
                   <tr>

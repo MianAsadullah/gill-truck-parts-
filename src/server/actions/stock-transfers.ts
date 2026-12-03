@@ -191,3 +191,54 @@ export async function createLocation(input: {
   revalidatePath("/dashboard/items/locations");
   return { ok: true, data: row };
 }
+
+/**
+ * Rename a location, or take it out of use.
+ *
+ * A location is never deleted: transfers and bills point at it. It can be
+ * made inactive, but not while it is the default (sales and receipts land
+ * there) and not while stock is still recorded at it (the units would vanish
+ * from every screen without having moved).
+ */
+export async function updateLocation(
+  id: string,
+  input: { name: string; isActive: boolean },
+): Promise<ActionResult<{ id: string }>> {
+  const g = await guard(PERM.ADMIN_SETTINGS, "Only an administrator can change a location.");
+  if ("error" in g) return { ok: false, error: g.error ?? "Not allowed." };
+
+  const name = (input.name ?? "").trim();
+  if (!name) return { ok: false, error: "Enter a name." };
+
+  const loc = await prisma.location.findUnique({
+    where: { id },
+    select: { id: true, code: true, name: true, isDefault: true, isActive: true, _count: { select: { stockLevels: true } } },
+  });
+  if (!loc) return { ok: false, error: "That location no longer exists." };
+
+  if (!input.isActive && loc.isActive) {
+    if (loc.isDefault) return { ok: false, error: "The default location cannot be made inactive." };
+    if (loc._count.stockLevels > 0) {
+      return {
+        ok: false,
+        error: loc._count.stockLevels + " part(s) still have stock at " + loc.name + ". Transfer it out first.",
+      };
+    }
+  }
+
+  await prisma.location.update({ where: { id }, data: { name, isActive: input.isActive } });
+  await writeAuditLog({
+    action: "UPDATE",
+    entity: "Location",
+    entityId: id,
+    summary:
+      "Location " + loc.code + ": " +
+      ([
+        name !== loc.name ? "renamed " + loc.name + " -> " + name : null,
+        input.isActive !== loc.isActive ? (input.isActive ? "reactivated" : "made inactive") : null,
+      ].filter(Boolean).join(", ") || "saved unchanged"),
+    user: g.user,
+  });
+  revalidatePath("/dashboard/items/locations");
+  return { ok: true, data: { id } };
+}

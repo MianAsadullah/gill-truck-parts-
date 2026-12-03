@@ -144,6 +144,10 @@ export default async function CustomersPage({
                     {c.taxExempt ? (
                       <span className="text-qb-xs text-qb-amber"> (exempt)</span>
                     ) : null}
+                    {" "}
+                    <Link href={"/dashboard/customers/" + c.id + "/files"} className="text-qb-xs text-qb-blue hover:underline">
+                      notes &amp; files
+                    </Link>
                   </td>
                   <td className="truncate">{c.contactName ?? ""}</td>
                   <td className="font-qbMono text-qb-xs">{c.phone ?? ""}</td>

@@ -16,12 +16,21 @@ export const metadata = { title: "Sales Order" };
  * banners drop out on paper). No cost or margin is selected for any role:
  * this is the copy handed to the customer.
  */
-export default async function SalesOrderPage({ params }: { params: Promise<{ id: string }> }) {
+export default async function SalesOrderPage({
+  params,
+  searchParams,
+}: {
+  params: Promise<{ id: string }>;
+  searchParams: Promise<{ slip?: string }>;
+}) {
   const user = await getCurrentUser();
   if (!user) redirect("/login");
   if (!user.permissions.includes(PERM.SALES_VIEW)) redirect("/dashboard");
 
   const { id } = await params;
+  // ?slip=1 prints the same order as a delivery slip: what was sent, no
+  // prices, and somewhere for the receiver to sign.
+  const slip = (await searchParams).slip === "1";
   const [order, company] = await Promise.all([
     prisma.salesOrder.findUnique({
       where: { id },
@@ -69,7 +78,7 @@ export default async function SalesOrderPage({ params }: { params: Promise<{ id:
     new Map(stock.map((p) => [p.id, { onHand: num(p.quantityOnHand), committed: num(p.quantityCommitted) - (own.get(p.id) ?? 0) }])),
   );
 
-  const title = status === "QUOTE" ? "QUOTE" : "SALES ORDER";
+  const title = slip ? "DELIVERY SLIP" : status === "QUOTE" ? "QUOTE" : "SALES ORDER";
   const expired = isExpired({ status, expiresOn: order.expiresOn }, new Date());
 
   return (
@@ -78,6 +87,14 @@ export default async function SalesOrderPage({ params }: { params: Promise<{ id:
       <div className="qb-no-print sticky top-0 z-10 bg-qb-chrome border-b border-qb-border px-3 py-2 flex flex-wrap items-center gap-2">
         <SalesOrderActions id={order.id} can={can} />
         <button type="button" className="qb-btn" data-print-button="true">Print / Save as PDF</button>
+        {slip ? (
+          <Link href={"/dashboard/sales-orders/" + order.id} className="qb-btn">Show order</Link>
+        ) : status !== "QUOTE" && status !== "CANCELLED" ? (
+          <Link href={"/dashboard/sales-orders/" + order.id + "?slip=1"} className="qb-btn">Delivery slip</Link>
+        ) : null}
+        {!slip && mayAct && (status === "QUOTE" || status === "OPEN") ? (
+          <Link href={"/dashboard/sales-orders/" + order.id + "/edit"} className="qb-btn">Edit</Link>
+        ) : null}
         <Link href="/dashboard/sales-orders" className="qb-btn">All orders</Link>
         <span className="text-qb-xs text-qb-inkMuted ml-auto">Status: {status}</span>
       </div>
@@ -138,7 +155,10 @@ export default async function SalesOrderPage({ params }: { params: Promise<{ id:
           <thead>
             <tr className="border-b-2 border-qb-ink text-left">
               <th className="py-1">Item</th><th className="py-1">Description</th>
-              <th className="py-1 text-right">Qty</th><th className="py-1 text-right">Price</th><th className="py-1 text-right">Amount</th>
+              <th className="py-1 text-right">Qty</th>
+              {slip ? <th className="py-1 text-right">Received</th> : (
+                <><th className="py-1 text-right">Price</th><th className="py-1 text-right">Amount</th></>
+              )}
             </tr>
           </thead>
           <tbody>
@@ -147,20 +167,32 @@ export default async function SalesOrderPage({ params }: { params: Promise<{ id:
                 <td className="py-1 font-qbMono">{l.sku}</td>
                 <td className="py-1">{l.description}</td>
                 <td className="py-1 text-right font-qbMono">{formatQty(num(l.quantity))} {l.unitOfMeasure}</td>
-                <td className="py-1 text-right font-qbMono">{formatMoney(l.rate)}</td>
-                <td className="py-1 text-right font-qbMono">{formatMoney(l.amount)}</td>
+                {slip ? <td className="py-1 text-right">______</td> : (
+                  <>
+                    <td className="py-1 text-right font-qbMono">{formatMoney(l.rate)}</td>
+                    <td className="py-1 text-right font-qbMono">{formatMoney(l.amount)}</td>
+                  </>
+                )}
               </tr>
             ))}
           </tbody>
-          <tfoot>
-            <tr>
-              <td colSpan={4} className="pt-2 text-right font-bold">Subtotal</td>
-              <td className="pt-2 text-right font-qbMono font-bold">{formatMoney(order.subtotal)}</td>
-            </tr>
-          </tfoot>
+          {slip ? null : (
+            <tfoot>
+              <tr>
+                <td colSpan={4} className="pt-2 text-right font-bold">Subtotal</td>
+                <td className="pt-2 text-right font-qbMono font-bold">{formatMoney(order.subtotal)}</td>
+              </tr>
+            </tfoot>
+          )}
         </table>
 
-        <p className="text-qb pt-4">
+        {slip ? (
+          <div className="grid grid-cols-2 gap-8 pt-10 text-qb-md">
+            <div className="border-t border-qb-ink pt-1">Received by (name and signature)</div>
+            <div className="border-t border-qb-ink pt-1">Date</div>
+          </div>
+        ) : null}
+        <p className={"text-qb pt-4" + (slip ? " hidden" : "")}>
           Tax and any refundable core deposits are added on the invoice.
           {status === "QUOTE" ? " Prices are held until the date above and stock is not reserved until the quote is confirmed." : ""}
         </p>

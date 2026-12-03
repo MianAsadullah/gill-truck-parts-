@@ -378,6 +378,7 @@ model Customer {
   prices         CustomerPrice[]
   refundCheques  Cheque[]          @relation("ChequeCustomer")
   salesOrders    SalesOrder[]
+  attachments    CustomerAttachment[]
 
   @@index([companyName])
   @@map("customers")
@@ -886,6 +887,27 @@ model Location {
   transfersIn    StockTransfer[] @relation("TransferTo")
 
   @@map("locations")
+}
+
+/// A file kept against a customer: a signed credit application, a resale
+/// certificate, a photo of a unit. Stored in the database, like bill
+/// attachments, so it backs up and restores with the books.
+model CustomerAttachment {
+  id             String   @id @default(cuid())
+  customerId     String
+  fileName       String
+  contentType    String
+  sizeBytes      Int
+  data           Bytes
+  note           String?
+  uploadedById   String?
+  uploadedByName String
+  createdAt      DateTime @default(now())
+
+  customer Customer @relation(fields: [customerId], references: [id], onDelete: Cascade)
+
+  @@index([customerId])
+  @@map("customer_attachments")
 }
 
 enum SalesOrderStatus {

@@ -9,7 +9,7 @@ import { extend, num, round2, round4 } from "@/lib/money";
 import { nextDocumentNumber } from "@/lib/sequence";
 import { checkLinePrice, resolvePrice, type PriceLevelName } from "@/lib/pricing";
 import {
-  actionRefusal, orderSubtotal, reservationDeltas, statusAfter,
+  actionRefusal, editDeltas, orderSubtotal, reservationDeltas, statusAfter,
   type OrderAction, type OrderLineQty, type OrderStatus,
 } from "@/lib/sales-order";
 import { invoiceInputFromOrder } from "@/lib/sales-order-invoice";
@@ -55,39 +55,22 @@ async function applyDeltas(tx: Tx, deltas: Map<string, number>) {
 
 const MAX_LINES = 100;
 
-export async function createSalesOrder(input: {
-  customerId: string;
-  /** false = save as a quote; true = confirmed order that reserves stock. */
-  confirm: boolean;
-  expiresOn?: string | null;
-  poNumber?: string | null;
-  memo?: string | null;
-  lines: { sku: string; quantity: number; rate: number | null }[];
-}): Promise<ActionResult<{ id: string; orderNo: string }>> {
-  const g = await guard();
-  if ("error" in g) return { ok: false, error: g.error };
-  const { user } = g;
+interface BuiltLine {
+  productId: string; sku: string; description: string;
+  itemType: "INVENTORY" | "NON_INVENTORY" | "SERVICE" | "OTHER_CHARGE";
+  quantity: number; unitOfMeasure: string; rate: number; amount: number; isTaxable: boolean;
+}
 
-  const rawLines = (input.lines ?? []).filter((l) => (l.sku ?? "").trim() !== "");
-  if (rawLines.length === 0) return { ok: false, error: "Add at least one line." };
-  if (rawLines.length > MAX_LINES) return { ok: false, error: "An order can have at most " + MAX_LINES + " lines." };
-
-  const expiresOn = input.expiresOn ? parseFormDate(input.expiresOn) : null;
-  if (input.expiresOn && !expiresOn) return { ok: false, error: "Enter a valid expiry date." };
-
-  const customer = await prisma.customer.findUnique({
-    where: { id: input.customerId ?? "" },
-    select: { id: true, companyName: true, isActive: true, priceLevel: true, discountPct: true },
-  });
-  if (!customer) return { ok: false, error: "Select a customer.", fieldErrors: { customerId: "Required" } };
-  if (!customer.isActive) return { ok: false, error: customer.companyName + " is marked inactive." };
-
+/**
+ * Resolve typed lines into priced, checked order lines. Shared by create and
+ * edit so an edit cannot get a price past the floor that a new order could not.
+ */
+async function buildLines(
+  customer: { id: string; priceLevel: string; discountPct: Parameters<typeof num>[0] },
+  rawLines: { sku: string; quantity: number; rate: number | null }[],
+): Promise<{ built: BuiltLine[]; fieldErrors: Record<string, string> }> {
   const fieldErrors: Record<string, string> = {};
-  const built: {
-    productId: string; sku: string; description: string;
-    itemType: "INVENTORY" | "NON_INVENTORY" | "SERVICE" | "OTHER_CHARGE";
-    quantity: number; unitOfMeasure: string; rate: number; amount: number; isTaxable: boolean;
-  }[] = [];
+  const built: BuiltLine[] = [];
 
   for (let i = 0; i < rawLines.length; i++) {
     const raw = rawLines[i];
@@ -141,6 +124,39 @@ export async function createSalesOrder(input: {
     });
   }
 
+  return { built, fieldErrors };
+
+}
+
+
+export async function createSalesOrder(input: {
+  customerId: string;
+  /** false = save as a quote; true = confirmed order that reserves stock. */
+  confirm: boolean;
+  expiresOn?: string | null;
+  poNumber?: string | null;
+  memo?: string | null;
+  lines: { sku: string; quantity: number; rate: number | null }[];
+}): Promise<ActionResult<{ id: string; orderNo: string }>> {
+  const g = await guard();
+  if ("error" in g) return { ok: false, error: g.error };
+  const { user } = g;
+
+  const rawLines = (input.lines ?? []).filter((l) => (l.sku ?? "").trim() !== "");
+  if (rawLines.length === 0) return { ok: false, error: "Add at least one line." };
+  if (rawLines.length > MAX_LINES) return { ok: false, error: "An order can have at most " + MAX_LINES + " lines." };
+
+  const expiresOn = input.expiresOn ? parseFormDate(input.expiresOn) : null;
+  if (input.expiresOn && !expiresOn) return { ok: false, error: "Enter a valid expiry date." };
+
+  const customer = await prisma.customer.findUnique({
+    where: { id: input.customerId ?? "" },
+    select: { id: true, companyName: true, isActive: true, priceLevel: true, discountPct: true },
+  });
+  if (!customer) return { ok: false, error: "Select a customer.", fieldErrors: { customerId: "Required" } };
+  if (!customer.isActive) return { ok: false, error: customer.companyName + " is marked inactive." };
+
+  const { built, fieldErrors } = await buildLines(customer, rawLines);
   if (Object.keys(fieldErrors).length > 0) {
     return { ok: false, error: Object.values(fieldErrors)[0], fieldErrors };
   }
@@ -181,6 +197,83 @@ export async function createSalesOrder(input: {
 
 function toQty(lines: { productId: string; itemType: string; quantity: number }[]): OrderLineQty[] {
   return lines.map((l) => ({ productId: l.productId, isStocked: l.itemType === "INVENTORY", quantity: l.quantity }));
+}
+
+/**
+ * Edit a quote or an open order: replace its lines and details.
+ *
+ * The customer cannot be changed (prices were resolved for that customer;
+ * a different one is a different order). For an OPEN order the old
+ * reservation is released and the new one taken in the same transaction, so
+ * committed stock always matches the lines as saved.
+ */
+export async function updateSalesOrder(
+  id: string,
+  input: {
+    expiresOn?: string | null;
+    poNumber?: string | null;
+    memo?: string | null;
+    lines: { sku: string; quantity: number; rate: number | null }[];
+  },
+): Promise<ActionResult<{ id: string; orderNo: string }>> {
+  const g = await guard();
+  if ("error" in g) return { ok: false, error: g.error };
+  const { user } = g;
+
+  const rawLines = (input.lines ?? []).filter((l) => (l.sku ?? "").trim() !== "");
+  if (rawLines.length === 0) return { ok: false, error: "Add at least one line." };
+  if (rawLines.length > MAX_LINES) return { ok: false, error: "An order can have at most " + MAX_LINES + " lines." };
+  const expiresOn = input.expiresOn ? parseFormDate(input.expiresOn) : null;
+  if (input.expiresOn && !expiresOn) return { ok: false, error: "Enter a valid expiry date." };
+
+  const head = await prisma.salesOrder.findUnique({
+    where: { id },
+    select: { customer: { select: { id: true, priceLevel: true, discountPct: true } } },
+  });
+  if (!head) return { ok: false, error: "That order no longer exists." };
+
+  const { built, fieldErrors } = await buildLines(head.customer, rawLines);
+  if (Object.keys(fieldErrors).length > 0) {
+    return { ok: false, error: Object.values(fieldErrors)[0], fieldErrors };
+  }
+
+  try {
+    const out = await prisma.$transaction(async (tx) => {
+      const order = await lockOrder(tx, id);
+      const status = order.status as OrderStatus;
+      if (status !== "QUOTE" && status !== "OPEN") {
+        throw new OrderError("Only a quote or an open order can be edited.");
+      }
+      await applyDeltas(
+        tx,
+        editDeltas(status, toQty(order.lines.map((l) => ({ ...l, quantity: num(l.quantity) }))), toQty(built)),
+      );
+
+      await tx.salesOrderLine.deleteMany({ where: { orderId: id } });
+      await tx.salesOrder.update({
+        where: { id },
+        data: {
+          expiresOn: status === "QUOTE" ? expiresOn : null,
+          poNumber: input.poNumber?.trim() || null,
+          memo: input.memo?.trim() || null,
+          subtotal: orderSubtotal(built),
+          lines: { create: built.map((l, i) => ({ ...l, lineNo: i + 1 })) },
+        },
+      });
+      await writeAuditLog({
+        tx, user, action: "UPDATE", entity: "SalesOrder", entityId: id,
+        summary: order.orderNo + " edited: " + order.lines.length + " -> " + built.length + " line(s), subtotal " +
+          num(order.subtotal).toFixed(2) + " -> " + orderSubtotal(built).toFixed(2),
+      });
+      return { id, orderNo: order.orderNo };
+    });
+    revalidatePath("/dashboard/sales-orders");
+    revalidatePath("/dashboard/sales-orders/" + id);
+    return { ok: true, data: out };
+  } catch (err) {
+    if (err instanceof OrderError) return { ok: false, error: err.message };
+    return { ok: false, error: "The order could not be saved. Nothing was changed." };
+  }
 }
 
 /** Lock the order row and load it. Must be called inside a transaction. */

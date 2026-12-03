@@ -96,6 +96,13 @@ export default async function StockByLocationPage({
   ]);
 
   const hasDefault = locations.some((l) => l.isDefault);
+  const isAdmin = user.permissions.includes(PERM.ADMIN_SETTINGS);
+  const allLocations = isAdmin
+    ? await prisma.location.findMany({
+        orderBy: [{ isDefault: "desc" }, { isActive: "desc" }, { name: "asc" }],
+        select: { id: true, code: true, name: true, isDefault: true, isActive: true },
+      })
+    : undefined;
 
   return (
     <QbWindow
@@ -207,7 +214,8 @@ export default async function StockByLocationPage({
         <TransferForm
           locations={locations.map((l) => ({ id: l.id, name: l.name, isDefault: l.isDefault }))}
           canTransfer={user.permissions.includes(PERM.INVENTORY_ADJUST)}
-          canAddLocation={user.permissions.includes(PERM.ADMIN_SETTINGS)}
+          canAddLocation={isAdmin}
+          allLocations={allLocations}
           initialSku={q}
         />
       </div>

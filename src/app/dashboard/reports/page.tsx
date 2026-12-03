@@ -25,6 +25,12 @@ const GROUPS: { title: string; reports: ReportLink[] }[] = [
         permission: PERM.REPORTS_VIEW_SALES,
       },
       {
+        label: "Sales Trend & Price Overrides",
+        href: "/dashboard/reports/sales-trend",
+        description: "Sales per day or week as a graph, discounts given, and every sale approved below minimum price.",
+        permission: PERM.REPORTS_VIEW_SALES,
+      },
+      {
         label: "Sales Tax Liability",
         href: "/dashboard/reports/sales-tax",
         description: "Taxable and non-taxable sales with tax collected, per tax code.",

@@ -153,6 +153,13 @@ export default async function CreditMemoDetailPage({
       bodyClassName="bg-qb-canvas"
     >
       <div className="p-3 space-y-3">
+        {memo.status !== "DRAFT" && memo.status !== "VOID" ? (
+          <div className="text-qb">
+            <Link href={"/dashboard/credit-memos/" + memo.id + "/receipt"} target="_blank" className="text-qb-blue hover:underline">
+              Print return receipt…
+            </Link>
+          </div>
+        ) : null}
         {memo.status === "VOID" ? (
           <QbBanner variant="err" title={"Voided — " + (memo.voidReason ?? "")}>
             {memo.voidedBy

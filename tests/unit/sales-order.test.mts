@@ -4,7 +4,7 @@
  * OPEN order holds and to zero in every other state.
  */
 import {
-  actionRefusal, statusAfter, reservationDeltas, availableToPromise, shortages, orderSubtotal, isExpired,
+  actionRefusal, statusAfter, reservationDeltas, editDeltas, availableToPromise, shortages, orderSubtotal, isExpired,
   type OrderStatus, type OrderAction,
 } from "../../src/lib/sales-order";
 
@@ -74,6 +74,18 @@ eq(obj(reservationDeltas("OPEN", "OPEN", lines)), {}, "no change, no delta");
   }
   eq(bad, 0, "committed stock is 5 while OPEN and 0 otherwise, on every legal path");
   eq(paths > 20, true, "the walk actually explored paths (" + paths + ")");
+}
+
+/* editing */
+{
+  const L = (productId: string, quantity: number, isStocked = true) => ({ productId, isStocked, quantity });
+  eq(obj(editDeltas("QUOTE", [L("A", 5)], [L("A", 9)])), {}, "editing a quote never touches reservations");
+  eq(obj(editDeltas("OPEN", [L("A", 5), L("B", 2)], [L("A", 5), L("B", 2)])), {}, "unchanged lines: no change");
+  eq(obj(editDeltas("OPEN", [L("A", 5)], [L("A", 8)])), { A: 3 }, "quantity raised: reserve the difference");
+  eq(obj(editDeltas("OPEN", [L("A", 5)], [L("A", 1.5)])), { A: -3.5 }, "quantity lowered: release the difference");
+  eq(obj(editDeltas("OPEN", [L("A", 5)], [L("B", 2)])), { A: -5, B: 2 }, "part swapped: release one, reserve the other");
+  eq(obj(editDeltas("OPEN", [L("A", 2), L("A", 3)], [L("A", 5)])), {}, "two lines merged into one of the same total");
+  eq(obj(editDeltas("OPEN", [L("A", 5)], [L("A", 5), L("S", 9, false)])), {}, "adding a non-stock line reserves nothing");
 }
 
 /* availability */

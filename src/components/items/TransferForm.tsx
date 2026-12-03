@@ -2,7 +2,7 @@
 
 import * as React from "react";
 import { useRouter } from "next/navigation";
-import { transferStock, createLocation } from "@/server/actions/stock-transfers";
+import { transferStock, createLocation, updateLocation } from "@/server/actions/stock-transfers";
 import { QbButton, QbField, QbInput, QbSelect, QbBanner, QbFieldset } from "@/components/qb/Ui";
 
 interface Loc {
@@ -16,7 +16,10 @@ export function TransferForm({
   canTransfer,
   canAddLocation,
   initialSku,
+  allLocations,
 }: {
+  /** Every location including inactive ones; only sent to administrators. */
+  allLocations?: { id: string; code: string; name: string; isDefault: boolean; isActive: boolean }[];
   locations: Loc[];
   canTransfer: boolean;
   canAddLocation: boolean;
@@ -48,6 +51,18 @@ export function TransferForm({
     setBusy(false);
     if (!res.ok) { setError(res.error); return; }
     setDone(res.data.transferNo + ": moved " + quantity + " x " + res.data.sku + ".");
+    router.refresh();
+  }
+
+  const [names, setNames] = React.useState<Record<string, string>>({});
+  const [manageError, setManageError] = React.useState<string | null>(null);
+
+  async function saveLocation(id: string, name: string, isActive: boolean) {
+    setBusy(true); setManageError(null);
+    const res = await updateLocation(id, { name, isActive });
+    setBusy(false);
+    if (!res.ok) { setManageError(res.error); return; }
+    setNames((n) => { const c = { ...n }; delete c[id]; return c; });
     router.refresh();
   }
 
@@ -99,6 +114,32 @@ export function TransferForm({
               </div>
             </>
           )}
+        </QbFieldset>
+      ) : null}
+
+      {canAddLocation && allLocations ? (
+        <QbFieldset legend="Locations">
+          <ul className="space-y-1">
+            {allLocations.map((l) => {
+              const name = names[l.id] ?? l.name;
+              return (
+                <li key={l.id} className="flex items-center gap-1">
+                  <span className="font-qbMono text-qb-xs w-[52px] shrink-0">{l.code}</span>
+                  <QbInput value={name} aria-label={"Name of " + l.code} onChange={(e) => setNames((n) => ({ ...n, [l.id]: e.target.value }))} />
+                  {name.trim() !== l.name ? (
+                    <QbButton size="sm" disabled={busy} onClick={() => saveLocation(l.id, name, l.isActive)}>Save</QbButton>
+                  ) : l.isDefault ? (
+                    <span className="text-qb-xs text-qb-inkMuted shrink-0">default</span>
+                  ) : (
+                    <QbButton size="sm" disabled={busy} onClick={() => saveLocation(l.id, l.name, !l.isActive)}>
+                      {l.isActive ? "Deactivate" : "Reactivate"}
+                    </QbButton>
+                  )}
+                </li>
+              );
+            })}
+          </ul>
+          {manageError ? <QbBanner variant="err">{manageError}</QbBanner> : null}
         </QbFieldset>
       ) : null}
 

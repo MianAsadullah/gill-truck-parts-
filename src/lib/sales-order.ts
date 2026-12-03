@@ -93,6 +93,26 @@ export function reservationDeltas(
   return out;
 }
 
+/**
+ * Net change to quantityCommitted when an order's lines are replaced while
+ * its status stays the same: the old reservation out, the new one in.
+ * Parts whose reserved quantity did not change are omitted.
+ */
+export function editDeltas(
+  status: OrderStatus,
+  oldLines: OrderLineQty[],
+  newLines: OrderLineQty[],
+): Map<string, number> {
+  const out = new Map<string, number>();
+  if (!RESERVES(status)) return out;
+  for (const [id, d] of reservationDeltas(status, "CANCELLED", oldLines)) out.set(id, d);
+  for (const [id, d] of reservationDeltas(null, status, newLines)) {
+    out.set(id, round4((out.get(id) ?? 0) + d));
+  }
+  for (const [k, v] of out) if (v === 0) out.delete(k);
+  return out;
+}
+
 /** Units free to promise: on hand, less what open orders already hold. */
 export function availableToPromise(onHand: number, committed: number): number {
   return round4(onHand - committed);
