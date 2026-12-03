@@ -910,6 +910,39 @@ model CustomerAttachment {
   @@map("customer_attachments")
 }
 
+enum FollowUpStatus {
+  OPEN
+  DONE
+}
+
+/// A follow-up task: something a named person has been asked to chase
+/// (an overdue invoice, a core that has not come back, a supplier credit).
+/// Names are denormalized so the task still reads correctly if a user is
+/// later deactivated or removed.
+model FollowUp {
+  id             String         @id @default(cuid())
+  title          String
+  detail         String?
+  /// In-app link to the record the task is about, e.g. /dashboard/invoices/abc.
+  href           String?
+  status         FollowUpStatus @default(OPEN)
+  dueDate        DateTime?      @db.Date
+  assignedToId   String
+  assignedToName String
+  createdById    String
+  createdByName  String
+  doneAt         DateTime?
+  doneById       String?
+  doneByName     String?
+  doneNote       String?
+  createdAt      DateTime       @default(now())
+  updatedAt      DateTime       @updatedAt
+
+  @@index([assignedToId, status])
+  @@index([status, dueDate])
+  @@map("follow_ups")
+}
+
 enum SalesOrderStatus {
   QUOTE // a price offered; reserves nothing
   OPEN // confirmed; its quantities are committed
@@ -1039,6 +1072,11 @@ model CashClose {
   tenders       Json
   /// { "20": 3, "0.25": 4 } when the count was entered by denomination.
   denominations Json?
+  /// Card batch total read off the terminal's end-of-day report, when entered.
+  cardSettled   Decimal? @db.Decimal(14, 4)
+  /// cardSettled - card payments recorded here: negative means the terminal
+  /// settled less than the system thinks was taken.
+  cardVariance  Decimal? @db.Decimal(14, 4)
   notes         String?
   closedById    String?
   closedByName  String
@@ -1249,6 +1287,13 @@ model CustomerPayment {
 
   /// Set once this payment has been taken to the bank on a deposit slip.
   depositId String?
+
+  /// Card payments keyed on a stand-alone terminal: what is printed on the
+  /// approval slip. A full card number is NEVER stored; see card-payment.ts.
+  cardBrand       String?
+  cardLast4       String?
+  cardAuthCode    String?
+  cardTerminalRef String?
 
   customer     Customer             @relation(fields: [customerId], references: [id])
   createdBy    User?                @relation("CustomerPaymentCreatedBy", fields: [createdById], references: [id])

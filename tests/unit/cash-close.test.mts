@@ -13,6 +13,7 @@ import {
   countedFromDenominations,
   dayBounds,
   closeRefusals,
+  cardSettlementVariance,
   TENDER_ORDER,
 } from "../../src/lib/cash-close";
 
@@ -76,6 +77,15 @@ eq(closeRefusals({ alreadyClosed: false, openingFloat: 100, paidOut: 0, counted:
 eq(closeRefusals({ alreadyClosed: true, openingFloat: 100, paidOut: 0, counted: 500, isFuture: false }), ["That day has already been closed."], "no double close");
 eq(closeRefusals({ alreadyClosed: false, openingFloat: 0, paidOut: 0, counted: 0, isFuture: true }), ["A day cannot be closed before it has happened."], "no future close");
 eq(closeRefusals({ alreadyClosed: false, openingFloat: -1, paidOut: -2, counted: -3, isFuture: false }).length, 3, "all negative inputs reported together");
+
+/* card settlement */
+eq(cardSettlementVariance(540.25, 540.25), { amount: 0, status: "BALANCED" }, "terminal batch matches recorded card payments");
+eq(cardSettlementVariance(540.25, 500.25), { amount: -40, status: "SHORT" }, "terminal settled less than recorded");
+eq(cardSettlementVariance(540.25, 600), { amount: 59.75, status: "OVER" }, "a card was run but not recorded");
+eq(cardSettlementVariance(0, 0), { amount: 0, status: "BALANCED" }, "no card sales");
+eq(closeRefusals({ alreadyClosed: false, openingFloat: 0, paidOut: 0, counted: 0, isFuture: false, cardSettled: -1 }), ["The card batch total must be zero or more."], "negative batch total refused");
+eq(closeRefusals({ alreadyClosed: false, openingFloat: 0, paidOut: 0, counted: 0, isFuture: false, cardSettled: null }), [], "batch total is optional");
+eq(closeRefusals({ alreadyClosed: false, openingFloat: 0, paidOut: 0, counted: 0, isFuture: false, cardSettled: Number.NaN }).length, 1, "NaN batch total refused");
 
 console.log(`cash-close: ${pass} passed, ${fail} failed`);
 if (fail) process.exit(1);

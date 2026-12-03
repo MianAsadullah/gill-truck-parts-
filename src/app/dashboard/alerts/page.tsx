@@ -124,13 +124,20 @@ export default async function AlertsPage() {
                     <Link href={a.href} className="font-bold text-qb-blue hover:underline">{a.title}</Link>
                     <div className="text-qb-xs text-qb-inkMuted">{a.detail}</div>
                   </div>
+                  <Link
+                    href={"/dashboard/tasks?title=" + encodeURIComponent(a.title) + "&href=" + encodeURIComponent(a.href)}
+                    className="qb-btn qb-btn-sm shrink-0"
+                  >
+                    Assign follow-up
+                  </Link>
                 </li>
               ))}
             </ul>
           </>
         )}
         <p className="text-qb-xs text-qb-inkMuted pt-2">
-          Alerts appear here only. Sending them by email or text needs a delivery service to be chosen first.
+          Alerts appear here only. Use &ldquo;Assign follow-up&rdquo; to give one to a named person; sending
+          alerts by email or text needs a delivery service to be chosen first.
         </p>
       </div>
     </QbWindow>

@@ -78,6 +78,17 @@ export function cashVariance(expected: number, counted: number): Variance {
   return { amount, status: amount > 0 ? "OVER" : "SHORT" };
 }
 
+/**
+ * Card settlement: the batch total on the terminal's end-of-day report
+ * against the card payments recorded here. Same sign convention as cash:
+ * negative means the terminal settled LESS than the system recorded (a sale
+ * was recorded but the card never went through, or was voided on the
+ * terminal). Positive means a card was run and never recorded.
+ */
+export function cardSettlementVariance(recordedCardTotal: number, terminalBatchTotal: number): Variance {
+  return cashVariance(recordedCardTotal, terminalBatchTotal);
+}
+
 /** Face values, in dollars, offered on the count sheet. */
 export const DENOMINATIONS = [100, 50, 20, 10, 5, 2, 1, 0.25, 0.1, 0.05] as const;
 
@@ -112,6 +123,8 @@ export function closeRefusals(input: {
   paidOut: number;
   counted: number;
   isFuture: boolean;
+  /** Terminal batch total, when one was entered. */
+  cardSettled?: number | null;
 }): string[] {
   const out: string[] = [];
   if (input.isFuture) out.push("A day cannot be closed before it has happened.");
@@ -119,5 +132,8 @@ export function closeRefusals(input: {
   if (input.openingFloat < 0) out.push("The opening float cannot be negative.");
   if (input.paidOut < 0) out.push("Cash paid out cannot be negative.");
   if (input.counted < 0) out.push("The counted cash cannot be negative.");
+  if (input.cardSettled != null && (!Number.isFinite(input.cardSettled) || input.cardSettled < 0)) {
+    out.push("The card batch total must be zero or more.");
+  }
   return out;
 }

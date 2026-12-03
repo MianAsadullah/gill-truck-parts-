@@ -6,6 +6,7 @@ import { closeDay } from "@/server/actions/cash-close";
 import { formatMoney } from "@/lib/money";
 import {
   DENOMINATIONS,
+  cardSettlementVariance,
   cashVariance,
   countedFromDenominations,
   expectedCash,
@@ -37,10 +38,15 @@ export function CloseDayForm({
   date,
   tenders,
   closed,
+  cardPayments,
 }: {
   date: string;
   tenders: TenderRow[];
-  closed: { counted: number; expected: number; variance: number; by: string } | null;
+  closed: {
+    counted: number; expected: number; variance: number; by: string;
+    cardSettled: number | null; cardVariance: number | null;
+  } | null;
+  cardPayments: { paymentNo: string; customer: string; amount: number; card: string }[];
 }) {
   const router = useRouter();
   const [openingFloat, setOpeningFloat] = React.useState("0");
@@ -48,6 +54,7 @@ export function CloseDayForm({
   const [byDenom, setByDenom] = React.useState(true);
   const [counts, setCounts] = React.useState<Record<string, string>>({});
   const [typed, setTyped] = React.useState("0");
+  const [cardBatch, setCardBatch] = React.useState("");
   const [notes, setNotes] = React.useState("");
   const [busy, setBusy] = React.useState(false);
   const [error, setError] = React.useState<string | null>(null);
@@ -75,6 +82,9 @@ export function CloseDayForm({
     paidOut: Number(paidOut) || 0,
   });
   const variance = cashVariance(expected, counted);
+  const cardRecorded = tenders.find((t) => t.method === "CREDIT_CARD")?.total ?? 0;
+  const cardEntered = cardBatch.trim() !== "" && Number.isFinite(Number(cardBatch));
+  const cardResult = cardEntered ? cardSettlementVariance(cardRecorded, Number(cardBatch)) : null;
 
   async function submit() {
     setBusy(true);
@@ -85,6 +95,7 @@ export function CloseDayForm({
       paidOut: Number(paidOut) || 0,
       counted,
       denominations: byDenom ? denomNumbers : null,
+      cardSettled: cardEntered ? Number(cardBatch) : null,
       notes,
     });
     setBusy(false);
@@ -121,6 +132,35 @@ export function CloseDayForm({
           settlement and the deposit slip. Only cash is counted at the drawer.
         </p>
       </QbFieldset>
+
+      {cardPayments.length > 0 ? (
+        <QbFieldset legend={"Card payments to tick against the terminal report (" + cardPayments.length + ")"}>
+          <table className="qb-table w-full">
+            <thead><tr><th className="text-left">Payment</th><th className="text-left">Customer</th><th className="text-left">Card</th><th className="text-right">Amount</th></tr></thead>
+            <tbody>
+              {cardPayments.map((p) => (
+                <tr key={p.paymentNo}>
+                  <td className="font-qbMono">{p.paymentNo}</td>
+                  <td>{p.customer}</td>
+                  <td className="font-qbMono">{p.card || "no slip details recorded"}</td>
+                  <td className="text-right font-qbMono">{formatMoney(p.amount)}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </QbFieldset>
+      ) : null}
+
+      {closed && closed.cardSettled !== null ? (
+        <QbBanner variant={closed.cardVariance === 0 ? "ok" : "warn"} title="Card settlement">
+          Terminal batch {formatMoney(closed.cardSettled)}
+          {closed.cardVariance === 0
+            ? " — matches the card payments recorded."
+            : (closed.cardVariance ?? 0) < 0
+              ? " — " + formatMoney(Math.abs(closed.cardVariance ?? 0)) + " less than the card payments recorded."
+              : " — " + formatMoney(closed.cardVariance ?? 0) + " more than the card payments recorded."}
+        </QbBanner>
+      ) : null}
 
       {closed ? (
         <QbBanner
@@ -167,6 +207,24 @@ export function CloseDayForm({
                 <QbInput id="counted" numeric value={typed} onChange={(e) => setTyped(e.target.value)} />
               </QbField>
             )}
+          </QbFieldset>
+
+          <QbFieldset legend="Card terminal">
+            <QbField label="Batch total" htmlFor="cardbatch" hint="From the terminal's end-of-day settlement report. Leave blank if there is no terminal report.">
+              <QbInput id="cardbatch" numeric value={cardBatch} onChange={(e) => setCardBatch(e.target.value)} />
+            </QbField>
+            <div className="text-qb">
+              Card payments recorded here: <span className="font-qbMono">{formatMoney(cardRecorded)}</span>
+              {cardResult ? (
+                <span className={cardResult.status === "BALANCED" ? "" : " text-qb-red font-bold"}>
+                  {cardResult.status === "BALANCED"
+                    ? " — matches the terminal."
+                    : cardResult.status === "SHORT"
+                      ? " — the terminal settled " + formatMoney(Math.abs(cardResult.amount)) + " less. A recorded card sale may not have gone through."
+                      : " — the terminal settled " + formatMoney(cardResult.amount) + " more. A card sale may not have been recorded."}
+                </span>
+              ) : null}
+            </div>
           </QbFieldset>
 
           <QbFieldset legend="Result">

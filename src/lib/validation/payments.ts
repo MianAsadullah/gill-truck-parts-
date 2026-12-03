@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { cardDetailErrors, containsCardNumber, CARD_NUMBER_REFUSAL } from "../card-payment";
 
 /**
  * Customer payment validation (SAL).
@@ -15,6 +16,18 @@ export const receivePaymentSchema = z
     referenceNo: z.string().trim().max(40).nullable(),
     depositAccountId: z.string().min(1, "Choose the account to deposit into"),
     memo: z.string().trim().max(500).nullable(),
+    /**
+     * What is printed on the terminal's approval slip. Required for a
+     * CREDIT_CARD payment and must be null for every other method.
+     */
+    card: z
+      .object({
+        brand: z.string().trim().max(20),
+        last4: z.string().trim().max(19),
+        authCode: z.string().trim().max(19),
+        terminalRef: z.string().trim().max(60).nullable(),
+      })
+      .nullable(),
     amount: z
       .number({ invalid_type_error: "Amount must be a number" })
       .finite()
@@ -27,6 +40,28 @@ export const receivePaymentSchema = z
     ),
   })
   .superRefine((form, ctx) => {
+    // A full card number must not be stored anywhere on a payment.
+    for (const field of ["referenceNo", "memo"] as const) {
+      if (containsCardNumber(form[field])) {
+        ctx.addIssue({ code: z.ZodIssueCode.custom, path: [field], message: CARD_NUMBER_REFUSAL });
+      }
+    }
+    if (form.method === "CREDIT_CARD") {
+      if (!form.card) {
+        ctx.addIssue({
+          code: z.ZodIssueCode.custom,
+          path: ["card"],
+          message: "Enter the card type, last 4 digits and approval code from the terminal slip.",
+        });
+      } else {
+        for (const [field, message] of Object.entries(cardDetailErrors(form.card))) {
+          ctx.addIssue({ code: z.ZodIssueCode.custom, path: ["card", field], message });
+        }
+      }
+    } else if (form.card) {
+      ctx.addIssue({ code: z.ZodIssueCode.custom, path: ["card"], message: "Card details belong only on a card payment." });
+    }
+
     const applied = form.applications.reduce((s, a) => s + a.amount, 0);
     if (applied > form.amount + 0.005) {
       ctx.addIssue({

@@ -8,6 +8,7 @@ import { PERM, PermissionError } from "@/lib/permissions";
 import { writeAuditLog } from "@/lib/audit";
 import { round2 } from "@/lib/money";
 import {
+  cardSettlementVariance,
   cashVariance,
   closeRefusals,
   countedFromDenominations,
@@ -32,6 +33,8 @@ export async function closeDay(input: {
   /** Counted cash; ignored when `denominations` is supplied. */
   counted: number;
   denominations?: Record<string, number> | null;
+  /** Batch total from the card terminal's end-of-day report; null when not entered. */
+  cardSettled?: number | null;
   notes?: string | null;
 }): Promise<ActionResult<{ date: string; expected: number; counted: number; variance: number; status: string }>> {
   let user;
@@ -71,11 +74,15 @@ export async function closeDay(input: {
     select: { id: true },
   });
 
+  const cardSettled =
+    input.cardSettled === null || input.cardSettled === undefined ? null : Number(input.cardSettled);
+
   const refusals = closeRefusals({
     alreadyClosed: !!existing,
     openingFloat,
     paidOut,
     counted,
+    cardSettled,
     isFuture: startOfDay.getTime() > Date.now(),
   });
   if (refusals.length > 0) return { ok: false, error: refusals[0] };
@@ -86,6 +93,8 @@ export async function closeDay(input: {
 
   const expected = expectedCash({ openingFloat, cashReceived, paidOut });
   const variance = cashVariance(expected, round2(counted));
+  const cardRecorded = tenders.find((t) => t.method === "CREDIT_CARD")?.total ?? 0;
+  const card = cardSettled === null ? null : cardSettlementVariance(cardRecorded, round2(cardSettled));
 
   try {
     const row = await prisma.cashClose.create({
@@ -101,6 +110,8 @@ export async function closeDay(input: {
         denominations: input.denominations
           ? (input.denominations as unknown as Prisma.InputJsonValue)
           : Prisma.JsonNull,
+        cardSettled: cardSettled === null ? null : round2(cardSettled),
+        cardVariance: card ? card.amount : null,
         notes: input.notes?.trim() || null,
         closedById: user.id,
         closedByName: user.fullName,
@@ -115,9 +126,13 @@ export async function closeDay(input: {
       summary:
         "Closed " + input.date + ": expected " + expected.toFixed(2) + ", counted " +
         round2(counted).toFixed(2) + " (" + variance.status.toLowerCase() +
-        (variance.amount !== 0 ? " " + Math.abs(variance.amount).toFixed(2) : "") + ")",
-      // A drawer that is not balanced is the thing an owner wants surfaced.
-      isSensitive: variance.status !== "BALANCED",
+        (variance.amount !== 0 ? " " + Math.abs(variance.amount).toFixed(2) : "") + ")" +
+        (card
+          ? "; cards recorded " + cardRecorded.toFixed(2) + ", terminal batch " + round2(cardSettled as number).toFixed(2) +
+            " (" + card.status.toLowerCase() + (card.amount !== 0 ? " " + Math.abs(card.amount).toFixed(2) : "") + ")"
+          : "; card batch not entered"),
+      // A drawer or card batch that does not balance is what an owner wants surfaced.
+      isSensitive: variance.status !== "BALANCED" || (card !== null && card.status !== "BALANCED"),
       user,
     });
   } catch (err) {

@@ -81,6 +81,12 @@ export function ReceivePaymentForm({
     "CASH" | "CHECK" | "CREDIT_CARD" | "ACH" | "STORE_CREDIT" | "OTHER"
   >("CHECK");
   const [referenceNo, setReferenceNo] = React.useState("");
+  // Card payments are keyed on the stand-alone terminal first; these come
+  // off its approval slip. The full card number is never typed in here.
+  const [cardBrand, setCardBrand] = React.useState("VISA");
+  const [cardLast4, setCardLast4] = React.useState("");
+  const [cardAuthCode, setCardAuthCode] = React.useState("");
+  const [cardTerminalRef, setCardTerminalRef] = React.useState("");
   const [depositAccountId, setDepositAccountId] = React.useState(
     depositAccounts[0]?.id ?? "",
   );
@@ -171,6 +177,10 @@ export function ReceivePaymentForm({
         paymentDate,
         method,
         referenceNo: referenceNo || null,
+        card:
+          method === "CREDIT_CARD"
+            ? { brand: cardBrand, last4: cardLast4, authCode: cardAuthCode, terminalRef: cardTerminalRef || null }
+            : null,
         depositAccountId,
         memo: memo || null,
         amount,
@@ -308,6 +318,46 @@ export function ReceivePaymentForm({
                 className="max-w-[210px] font-qbMono"
               />
             </QbField>
+            {method === "CREDIT_CARD" ? (
+              <>
+                <QbField label="Card Type" labelWidth={132}>
+                  <QbSelect value={cardBrand} onChange={(e) => setCardBrand(e.target.value)} className="max-w-[240px]">
+                    <option value="VISA">Visa</option>
+                    <option value="MASTERCARD">Mastercard</option>
+                    <option value="AMEX">American Express</option>
+                    <option value="DISCOVER">Discover</option>
+                    <option value="DEBIT">Debit</option>
+                    <option value="OTHER">Other</option>
+                  </QbSelect>
+                </QbField>
+                <QbField label="Last 4 Digits" labelWidth={132} hint="Only the last 4. Never type the full card number.">
+                  <QbInput
+                    value={cardLast4}
+                    onChange={(e) => setCardLast4(e.target.value.replace(/\D/g, "").slice(0, 4))}
+                    inputMode="numeric"
+                    maxLength={4}
+                    autoComplete="off"
+                    className="max-w-[90px] font-qbMono"
+                  />
+                </QbField>
+                <QbField label="Approval Code" labelWidth={132} hint="From the terminal slip, after the card is approved.">
+                  <QbInput
+                    value={cardAuthCode}
+                    onChange={(e) => setCardAuthCode(e.target.value.slice(0, 12))}
+                    autoComplete="off"
+                    className="max-w-[150px] font-qbMono"
+                  />
+                </QbField>
+                <QbField label="Terminal Ref" labelWidth={132} hint="Optional: batch or receipt number on the slip.">
+                  <QbInput
+                    value={cardTerminalRef}
+                    onChange={(e) => setCardTerminalRef(e.target.value.slice(0, 40))}
+                    autoComplete="off"
+                    className="max-w-[210px] font-qbMono"
+                  />
+                </QbField>
+              </>
+            ) : null}
             <QbField label="Deposit To" labelWidth={132}>
               <QbSelect
                 value={depositAccountId}
