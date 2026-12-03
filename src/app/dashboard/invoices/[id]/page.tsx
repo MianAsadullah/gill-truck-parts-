@@ -122,6 +122,14 @@ export default async function InvoiceDetailPage({
               Print / PDF
             </QbButton>
           </Link>
+          {invoice.status !== "DRAFT" && invoice.status !== "VOID" ? (
+            <Link href={"/dashboard/invoices/" + invoice.id + "/receipt"} target="_blank">
+              <QbButton size="sm" variant="onTitle">
+                <IconPrinter size={15} />
+                Receipt
+              </QbButton>
+            </Link>
+          ) : null}
           {/*
             Returns and warranty start from the sale, not from a bare SKU:
             that link is what proves the shop sold the part, dates the

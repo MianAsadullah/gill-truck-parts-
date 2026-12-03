@@ -881,6 +881,32 @@ model Location {
   @@map("locations")
 }
 
+/// One row per business day closed at the counter. The tender totals are
+/// recomputed from customer_payments on the server at close time and frozen
+/// here, so a later edit to a payment cannot silently change what was
+/// reported for a day that has already been signed off.
+model CashClose {
+  id            String   @id @default(cuid())
+  closeDate     DateTime @unique @db.Date
+  openingFloat  Decimal  @db.Decimal(14, 4)
+  cashReceived  Decimal  @db.Decimal(14, 4)
+  paidOut       Decimal  @default(0) @db.Decimal(14, 4)
+  expectedCash  Decimal  @db.Decimal(14, 4)
+  countedCash   Decimal  @db.Decimal(14, 4)
+  /// counted - expected: negative means the drawer was short.
+  variance      Decimal  @db.Decimal(14, 4)
+  /// [{ method, count, total }] for every tender, frozen at close.
+  tenders       Json
+  /// { "20": 3, "0.25": 4 } when the count was entered by denomination.
+  denominations Json?
+  notes         String?
+  closedById    String?
+  closedByName  String
+  createdAt     DateTime @default(now())
+
+  @@map("cash_closes")
+}
+
 // ──────────────────────────────────────────── ACCOUNTING / GENERAL LEDGER (ACC)
 
 enum AccountType {

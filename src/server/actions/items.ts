@@ -81,6 +81,26 @@ export async function saveProduct(
     };
   }
 
+  // One barcode must resolve to exactly one part, otherwise a scan at the
+  // counter silently picks whichever row the database returns first. The
+  // column is unique, but relying on the constraint alone surfaces as an
+  // unhandled error; this names the part that already owns the code.
+  if (form.barcode) {
+    const barcodeClash = await prisma.product.findFirst({
+      where: { barcode: form.barcode, ...(form.id ? { NOT: { id: form.id } } : {}) },
+      select: { sku: true },
+    });
+    if (barcodeClash) {
+      return {
+        ok: false,
+        error:
+          "Barcode " + form.barcode + " is already assigned to " + barcodeClash.sku +
+          ". A barcode can point to only one part.",
+        fieldErrors: { barcode: "Already assigned to " + barcodeClash.sku },
+      };
+    }
+  }
+
   try {
     const result = await prisma.$transaction(async (tx) => {
       const base = {

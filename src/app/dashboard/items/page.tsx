@@ -141,6 +141,9 @@ export default async function ItemListPage({
       subtitle={"— " + rows.length + " items"}
       toolbar={
         <>
+          <Link href="/dashboard/items/labels">
+            <QbButton variant="onTitle" size="sm">Print Labels</QbButton>
+          </Link>
           {canAdjust ? (
             <Link href="/dashboard/items/adjust">
               <QbButton variant="onTitle" size="sm">Adjust Quantity</QbButton>

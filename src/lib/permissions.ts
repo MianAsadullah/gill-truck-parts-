@@ -51,6 +51,8 @@ export const PERM = {
   WARRANTY_CREATE: "warranty.create",
   WARRANTY_APPROVE: "warranty.approve",
   SALES_RECEIVE_PAYMENT: "sales.receive_payment",
+  /** Print a receipt that has already been printed once. Logged as a duplicate. */
+  SALES_REPRINT_RECEIPT: "sales.reprint_receipt",
 
   // ── Purchasing ──────────────────────────────────────────────────────────
   PURCHASING_VIEW: "purchasing.view",
@@ -137,6 +139,7 @@ export const PERMISSION_CATALOG: Record<
   [PERM.WARRANTY_CREATE]: { description: "Raise a warranty claim", category: "Sales" },
   [PERM.WARRANTY_APPROVE]: { description: "Approve or deny a warranty claim", category: "Sales" },
   [PERM.SALES_RECEIVE_PAYMENT]: { description: "Receive customer payments", category: "Sales" },
+  [PERM.SALES_REPRINT_RECEIPT]: { description: "Reprint a receipt (marked as a duplicate copy)", category: "Sales" },
   [PERM.PURCHASING_VIEW]: { description: "View vendors and purchase orders", category: "Purchasing" },
   [PERM.PURCHASING_CREATE_PO]: { description: "Create purchase orders", category: "Purchasing" },
   [PERM.PURCHASING_RECEIVE]: { description: "Receive inventory against a PO", category: "Purchasing" },
@@ -224,6 +227,7 @@ const MANAGER: Permission[] = [
   PERM.SALES_APPROVE_CREDIT,
   PERM.CORES_WAIVE,
   PERM.WARRANTY_APPROVE,
+  PERM.SALES_REPRINT_RECEIPT,
 ];
 
 const ACCOUNTANT: Permission[] = [

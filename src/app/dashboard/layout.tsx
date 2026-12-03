@@ -80,7 +80,11 @@ export default async function DashboardLayout({
         can(PERM.SALES_RECEIVE_PAYMENT) && {
           label: "Receive Payments",
           href: "/dashboard/payments/new",
-          match: "/dashboard/payments",
+          match: "/dashboard/payments/new",
+        },
+        can(PERM.SALES_RECEIVE_PAYMENT) && {
+          label: "Close the Day",
+          href: "/dashboard/payments/close-day",
         },
         can(PERM.SALES_VIEW) && { label: "Credit Memos", href: "/dashboard/credit-memos" },
         can(PERM.SALES_VIEW) && { label: "Customer Statements", href: "/dashboard/statements" },
