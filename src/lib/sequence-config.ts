@@ -22,7 +22,8 @@ export type SequenceKey =
   | "WARRANTY"
   | "VENDOR_CREDIT"
   | "DEPOSIT"
-  | "FIXED_ASSET";
+  | "FIXED_ASSET"
+  | "STOCK_TRANSFER";
 
 export interface SequenceDefault {
   prefix: string;
@@ -47,6 +48,7 @@ export const SEQUENCE_DEFAULTS: Record<SequenceKey, SequenceDefault> = {
   DEPOSIT: { prefix: "DEP-", padding: 5, start: 1 },
   CUSTOMER: { prefix: "C", padding: 4, start: 1001 },
   VENDOR: { prefix: "V", padding: 4, start: 101 },
+  STOCK_TRANSFER: { prefix: "TRF-", padding: 5, start: 1 },
 };
 
 /** "INV-" + 1042 padded to 5 -> "INV-01042" */

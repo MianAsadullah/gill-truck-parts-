@@ -64,6 +64,7 @@ export default async function DashboardLayout({
       "inventory",
       only(
         can(PERM.INVENTORY_VIEW) && { label: "Item List", href: "/dashboard/items" },
+        can(PERM.INVENTORY_VIEW) && { label: "Stock by Location", href: "/dashboard/items/locations" },
         can(PERM.INVENTORY_EDIT) && { label: "New Item", href: "/dashboard/items/new" },
         can(PERM.INVENTORY_ADJUST) && { label: "Adjust Quantity", href: "/dashboard/items/adjust" },
       ),

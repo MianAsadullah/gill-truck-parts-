@@ -256,6 +256,8 @@ model Product {
   movements         InventoryMovement[]
   priceOverrides    PriceOverride[]
   customerPrices    CustomerPrice[]
+  stockLevels       StockLevel[]
+  stockTransfers    StockTransfer[]
 
   @@index([categoryId])
   @@index([brandId])
@@ -877,8 +879,58 @@ model Location {
   purchaseOrders PurchaseOrder[]
   billPayments   BillPayment[]
   vendorCredits  VendorCredit[]
+  stockLevels    StockLevel[]
+  transfersOut   StockTransfer[] @relation("TransferFrom")
+  transfersIn    StockTransfer[] @relation("TransferTo")
 
   @@map("locations")
+}
+
+/// Stock held AWAY from the default location.
+///
+/// Product.quantityOnHand stays the one total every sale, receipt and report
+/// already uses. A row here says "this many of that total sit at this other
+/// location". What is at the default location is therefore never stored: it
+/// is quantityOnHand minus the rows here, so the two can never disagree.
+/// There is deliberately no row for the default location.
+model StockLevel {
+  id         String   @id @default(cuid())
+  productId  String
+  locationId String
+  /// Shelf / bin at this location. The default location's bin is Product.binLocation.
+  bin        String?
+  quantity   Decimal  @db.Decimal(14, 4)
+  updatedAt  DateTime @updatedAt
+
+  product  Product  @relation(fields: [productId], references: [id])
+  location Location @relation(fields: [locationId], references: [id])
+
+  @@unique([productId, locationId])
+  @@index([locationId])
+  @@map("stock_levels")
+}
+
+/// One movement of one part between two locations. Total stock is unchanged,
+/// so nothing posts to the ledger; two TRANSFER rows in inventory_movements
+/// (one out, one in) carry the history.
+model StockTransfer {
+  id             String   @id @default(cuid())
+  transferNo     String   @unique
+  productId      String
+  fromLocationId String
+  toLocationId   String
+  quantity       Decimal  @db.Decimal(14, 4)
+  memo           String?
+  createdById    String?
+  createdByName  String
+  createdAt      DateTime @default(now())
+
+  product      Product  @relation(fields: [productId], references: [id])
+  fromLocation Location @relation("TransferFrom", fields: [fromLocationId], references: [id])
+  toLocation   Location @relation("TransferTo", fields: [toLocationId], references: [id])
+
+  @@index([productId, createdAt])
+  @@map("stock_transfers")
 }
 
 /// One row per business day closed at the counter. The tender totals are
