@@ -258,6 +258,7 @@ model Product {
   customerPrices    CustomerPrice[]
   stockLevels       StockLevel[]
   stockTransfers    StockTransfer[]
+  salesOrderLines   SalesOrderLine[]
 
   @@index([categoryId])
   @@index([brandId])
@@ -376,6 +377,7 @@ model Customer {
   vehicles       CustomerVehicle[]
   prices         CustomerPrice[]
   refundCheques  Cheque[]          @relation("ChequeCustomer")
+  salesOrders    SalesOrder[]
 
   @@index([companyName])
   @@map("customers")
@@ -884,6 +886,70 @@ model Location {
   transfersIn    StockTransfer[] @relation("TransferTo")
 
   @@map("locations")
+}
+
+enum SalesOrderStatus {
+  QUOTE // a price offered; reserves nothing
+  OPEN // confirmed; its quantities are committed
+  FULFILLED // turned into an invoice
+  CANCELLED
+}
+
+/// Quotes and sales orders (SO).
+///
+/// An order is a promise, not a sale: it posts nothing to the ledger and
+/// moves no stock. What a confirmed order does do is raise
+/// Product.quantityCommitted, so the counter can see that units on the shelf
+/// are already spoken for. The sale itself happens when the order is
+/// converted, through the same createInvoice path as any other invoice.
+model SalesOrder {
+  id            String           @id @default(cuid())
+  orderNo       String           @unique
+  customerId    String
+  status        SalesOrderStatus @default(QUOTE)
+  orderDate     DateTime         @default(now())
+  /// A quote lapses after this date. Advisory.
+  expiresOn     DateTime?
+  poNumber      String?
+  memo          String?
+  subtotal      Decimal          @db.Decimal(14, 4)
+  /// The invoice this order became. Null on a FULFILLED order means the
+  /// conversion was interrupted and needs a person to look at it.
+  invoiceId     String?          @unique
+  createdById   String?
+  createdByName String
+  createdAt     DateTime         @default(now())
+  updatedAt     DateTime         @updatedAt
+
+  customer Customer         @relation(fields: [customerId], references: [id])
+  lines    SalesOrderLine[]
+
+  @@index([customerId])
+  @@index([status])
+  @@map("sales_orders")
+}
+
+model SalesOrderLine {
+  id            String  @id @default(cuid())
+  orderId       String
+  lineNo        Int
+  productId     String
+  // Snapshotted, like invoice lines, so an old quote reads as it was given.
+  sku           String
+  description   String
+  itemType      ItemType
+  quantity      Decimal @db.Decimal(14, 4)
+  unitOfMeasure String  @default("EA")
+  rate          Decimal @db.Decimal(14, 4)
+  amount        Decimal @db.Decimal(14, 4)
+  isTaxable     Boolean @default(true)
+
+  order   SalesOrder @relation(fields: [orderId], references: [id], onDelete: Cascade)
+  product Product    @relation(fields: [productId], references: [id])
+
+  @@unique([orderId, lineNo])
+  @@index([productId])
+  @@map("sales_order_lines")
 }
 
 /// Stock held AWAY from the default location.

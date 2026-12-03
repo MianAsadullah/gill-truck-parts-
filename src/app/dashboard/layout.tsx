@@ -78,6 +78,7 @@ export default async function DashboardLayout({
           href: "/dashboard/invoices/new",
         },
         can(PERM.SALES_VIEW) && { label: "Invoices", href: "/dashboard/invoices" },
+        can(PERM.SALES_VIEW) && { label: "Quotes & Orders", href: "/dashboard/sales-orders" },
         can(PERM.SALES_RECEIVE_PAYMENT) && {
           label: "Receive Payments",
           href: "/dashboard/payments/new",

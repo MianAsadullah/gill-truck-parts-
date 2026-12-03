@@ -71,8 +71,21 @@ export default async function StockByLocationPage({
       },
     }),
     prisma.stockTransfer.findMany({
+      // With a search, this is that part's transfer history; without one,
+      // the latest movements across the warehouse.
+      where: q
+        ? {
+            product: {
+              OR: [
+                { sku: { contains: q, mode: "insensitive" } },
+                { description: { contains: q, mode: "insensitive" } },
+                { barcode: { equals: q } },
+              ],
+            },
+          }
+        : undefined,
       orderBy: { createdAt: "desc" },
-      take: 25,
+      take: q ? 200 : 25,
       select: {
         id: true, transferNo: true, quantity: true, memo: true, createdAt: true, createdByName: true,
         product: { select: { sku: true } },
@@ -160,7 +173,7 @@ export default async function StockByLocationPage({
           </p>
 
           <div className="bg-white border border-qb-border">
-            <div className="px-2 py-1 font-bold text-qb border-b border-qb-border">Recent transfers</div>
+            <div className="px-2 py-1 font-bold text-qb border-b border-qb-border">{q ? "Transfer history for matching parts" : "Recent transfers"}</div>
             {transfers.length === 0 ? (
               <div className="p-2"><QbEmpty>No transfers yet.</QbEmpty></div>
             ) : (
