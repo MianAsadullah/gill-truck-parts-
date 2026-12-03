@@ -245,6 +245,10 @@ export default async function ItemListPage({
                   </td>
                   <td className="truncate" title={p.description}>
                     {p.description}
+                    {" "}
+                    <Link href={"/dashboard/items/" + p.id + "/price-history"} className="text-qb-xs text-qb-blue hover:underline">
+                      prices
+                    </Link>
                     {!stocked ? (
                       <span className="text-qb-inkMuted text-qb-xs">
                         {" · "}

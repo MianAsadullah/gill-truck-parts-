@@ -8,6 +8,7 @@ import { formatMoney, num, sumMoney } from "@/lib/money";
 import { QbWindow, QbBanner, QbEmpty, QbButton, QbSelect, QbInput, QbFieldset } from "@/components/qb/Ui";
 import { IconAudit } from "@/components/qb/icons";
 import { cn } from "@/lib/cn";
+import { ExportCsvButton } from "@/components/reports/ExportCsvButton";
 
 export const metadata = { title: "Audit Trail" };
 
@@ -149,6 +150,17 @@ export default async function AuditPage({
         <Link href="/dashboard/audit?sensitive=0" className="qb-btn qb-btn-sm">
           Show everything
         </Link>
+        {user.permissions.includes(PERM.REPORTS_EXPORT) ? (
+          <ExportCsvButton
+            report="Audit trail"
+            fileName="audit-trail.csv"
+            headers={["When", "Action", "Entity", "User", "Role", "Sensitive", "Summary", "IP address"]}
+            rows={logs.map((l) => [
+              l.createdAt.toISOString(), l.action, l.entity, l.userLabel, l.roleCode,
+              l.isSensitive ? "yes" : "no", l.summary, l.ipAddress,
+            ])}
+          />
+        ) : null}
       </form>
 
       <div className="p-2 space-y-2">

@@ -31,6 +31,24 @@ const GROUPS: { title: string; reports: ReportLink[] }[] = [
         permission: PERM.REPORTS_VIEW_SALES,
       },
       {
+        label: "Pending Sales & Open Orders",
+        href: "/dashboard/reports/open-orders",
+        description: "Quotes and open orders not yet invoiced, by customer or by item.",
+        permission: PERM.REPORTS_VIEW_SALES,
+      },
+      {
+        label: "Average Days to Pay",
+        href: "/dashboard/reports/days-to-pay",
+        description: "How long each customer takes to pay, with a link to their transaction list.",
+        permission: PERM.REPORTS_VIEW_SALES,
+      },
+      {
+        label: "Top & Slow Movers",
+        href: "/dashboard/reports/movers",
+        description: "Best-selling parts and stock that is not selling, with days of stock on hand.",
+        permission: PERM.REPORTS_VIEW_SALES,
+      },
+      {
         label: "Sales Tax Liability",
         href: "/dashboard/reports/sales-tax",
         description: "Taxable and non-taxable sales with tax collected, per tax code.",
